@@ -41,4 +41,7 @@ t(!/postMessage\([^;]*['"]\*['"]/.test(tout), 'aucun postMessage vers *');
 t(!/sessionStorage|document\.cookie|indexedDB/.test(tout), 'ni sessionStorage, ni cookie, ni base locale');
 t((tout.match(/localStorage\.setItem/g) || []).length === 1 && [...tout.matchAll(/ecrire\((.*?),/g)].every((m) => /^'menu'|^`chap:|^k$|^k,/.test(m[1])), 'localStorage : menu et chapitres seulement');
 t(!/['"]correction|consigne:/i.test(src['papier.js']) && !/corr/.test(src['papier.js']), 'le PDF ne connaît pas les corrections');
+const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+for (const a of APPLIS) t(contraste(a.couleur, a.surcouleur) >= 4.5 && contraste(a.encre, a.pastel) >= 4.5, `couleurs lisibles : ${a.nom}`);
 console.log(`${ko ? '' : '✓ '}${ok} contrôles, ${ko} échec(s).`); process.exit(ko ? 1 : 0);

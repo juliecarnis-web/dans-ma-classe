@@ -1,5 +1,5 @@
 // Dans ma classe ! — composer le menu du jour, le projeter, l'imprimer, le partager.
-import { MATIERES, APPLIS, appliDe } from './catalogue.js';
+import { MATIERES, APPLIS, appliDe, teinte } from './catalogue.js';
 import { MAX, vide, MOMENTS, nettoyerJour, coderJour, decoderJour, estVide, protegees, ecrireReglages, lireReglages } from './menu.js';
 import { Cadre, actualiser, estOuvert, exercicesDe, exercice, deverrouiller, verrouillerTout } from './pont.js';
 import { chapitresOk, reglagesOk, esc } from './valide.js';
@@ -50,7 +50,7 @@ function dessinerDemi(d) {
     const z = $(`[data-sec="${s}"]`, D), l = menu[s];
     $('.items', z).innerHTML = l.map((i, k) => {
       const a = appliDe(i.a), perdu = (a.etat === 'pret' && !a.chapitres.some(([id]) => id === i.c)) || (i.n && estOuvert(i.a) && !exercicesDe(i.a).some((e) => e.n === i.n));
-      return `<li style="--c:${a.couleur}"><img src="${a.logo}" alt=""><span class="quoi"><b>${esc(a.nom)}${i.n ? ` <span class="no">${esc(i.n)}</span>` : ''}</b><small>${esc(chapitre(i))}${s === 'x' ? ` · ${i.t === 'c' ? 'En classe' : 'Espace enseignant'}` : ''}</small>${i.r ? `<small class="regl">${esc(lireReglages(i.r)?.resume || 'Réglages choisis')}</small>` : ''}${perdu ? '<small class="perdu">Introuvable dans l’appli : à remplacer.</small>' : ''}</span>
+      return `<li style="${teinte(a)}"><img src="${a.logo}" alt=""><span class="quoi"><b>${esc(a.nom)}${i.n ? ` <span class="no">${esc(i.n)}</span>` : ''}</b><small>${esc(chapitre(i))}${s === 'x' ? ` · ${i.t === 'c' ? 'En classe' : 'Espace enseignant'}` : ''}</small>${i.r ? `<small class="regl">${esc(lireReglages(i.r)?.resume || 'Réglages choisis')}</small>` : ''}${perdu ? '<small class="perdu">Introuvable dans l’appli : à remplacer.</small>' : ''}</span>
         <span class="ordre">${i.t === 'c' && a.reglable ? `<button type="button" data-g="${k}" aria-label="Régler ${esc(titre(i))}" title="Activité, niveaux, durée…">⚙</button>` : ''}${MAX[s] > 1 ? `<button type="button" data-m="-1" data-k="${k}" ${k ? '' : 'disabled'} aria-label="Monter ${esc(titre(i))}">↑</button><button type="button" data-m="1" data-k="${k}" ${k < l.length - 1 ? '' : 'disabled'} aria-label="Descendre ${esc(titre(i))}">↓</button>` : ''}<button type="button" data-x="${k}" aria-label="Retirer ${esc(titre(i))}">✕</button></span></li>`;
     }).join('');
     const b = $('.ajout', z); b.hidden = l.length >= MAX[s] && MAX[s] > 1; b.textContent = MAX[s] === 1 && l.length ? 'Changer' : `+ ${SECTIONS[s].bouton}`;
@@ -96,7 +96,7 @@ function serrure(ids, { suite = null, sinon = '' } = {}) {
   const go = () => { d.close(); suite?.(); };
   const paint = () => {
     d.innerHTML = `<div class="dtete"><h2 id="serrt">🔒 Déverrouiller</h2><button type="button" class="btn clair" data-f>Fermer</button></div><p class="note">Un mot de passe par appli, une seule fois par séance. Il est oublié quand vous fermez l’onglet ou actualisez la page.</p><ul class="serrures"></ul>${suite && sinon ? `<button type="button" class="btn clair" data-s>${sinon}</button>` : ''}`;
-    for (const id of ids) { const li = document.createElement('li'); li.dataset.a = id; if (estOuvert(id)) li.innerHTML = `<p class="ok">🔓 ${esc(appliDe(id).nom)} : ouverte.</p>`; else li.append(formulaire(appliDe(id), () => { if (suite && ids.every(estOuvert)) go(); else paint(); })); $('.serrures', d).append(li); }
+    for (const id of ids) { const li = document.createElement('li'); li.dataset.a = id; li.style.cssText = teinte(appliDe(id)); if (estOuvert(id)) li.innerHTML = `<p class="ok">🔓 ${esc(appliDe(id).nom)} : ouverte.</p>`; else li.append(formulaire(appliDe(id), () => { if (suite && ids.every(estOuvert)) go(); else paint(); })); $('.serrures', d).append(li); }
     $('[data-f]', d).onclick = () => d.close(); const s = $('[data-s]', d); if (s) s.onclick = go;
     $('input', d)?.focus();
   };
@@ -106,6 +106,7 @@ function serrure(ids, { suite = null, sinon = '' } = {}) {
 // ───── « En classe » : l'écran de réglages de l'appli elle-même. ok(r) : réglages choisis ('' = ceux de l'appli)
 function regler(i, ok) {
   const a = appliDe(i.a), d = $('#reglage'), av = i.r ? lireReglages(i.r) : null;
+  d.className = 'teinte'; d.style.cssText = teinte(a);
   d.innerHTML = `<div class="dtete"><h2 id="regt">En classe · ${esc(a.nom)}</h2><span class="note" role="status">Ouverture de l’appli…</span><span class="actions"><button type="button" class="btn clair" data-f>Annuler</button><button type="button" class="btn" data-o disabled>✓ ${i.r || menu.x.includes(i) ? 'Enregistrer' : 'Ajouter au menu'}</button></span></div><div class="cadrereg"></div>`;
   const m = $('[role=status]', d), b = $('[data-o]', d), c = new Cadre(a, { zone: $('.cadrereg', d), titre: `Réglages de En classe, ${a.nom}` });
   d.addEventListener('close', () => { c.fermer(); d.innerHTML = ''; }, { once: true });
@@ -136,11 +137,12 @@ function choisir(s) {
   const pris = (i) => menu[s].some((x) => x.a === i.a && x.c === i.c && x.n === i.n && x.t === i.t);
   function paint() {
     const a = P.a && appliDe(P.a), prot = s === 'e' || s === 'm';
+    d.classList.toggle('teinte', !!a); if (a) d.style.cssText = teinte(a);
     const fil = `<nav class="fil" aria-label="Étapes">${[['Matière', 0], ...(a ? [[a.nom, 1]] : []), ...(P.c ? [[`${P.c} ${chapitre(P)}`, 2]] : [])].map(([t, k]) => `<button type="button" class="lien" data-r="${k}">${esc(t)}</button>`).join('<span aria-hidden="true">›</span>')}</nav>`;
     let corps = '';
     if (!a) corps = MATIERES.map((m) => `<h3 style="color:${m.couleur}">${m.nom}</h3><div class="applis">${m.applis.map((x) => {
       const non = !x.chapitres ? (x.etat === 'muet' ? 'Ne répond pas' : 'Chargement…') : prot && !(x.pont && x.protege) ? (x.etat === 'attente' ? 'Chargement…' : 'Pas encore d’espace enseignant relié') : '';
-      return `<button type="button" class="appli" data-a="${x.id}" ${non ? 'disabled' : ''}><img src="${x.logo}" alt=""><span>${x.nom}${non ? `<small>${non}</small>` : ''}</span></button>`;
+      return `<button type="button" class="appli" style="${teinte(x)}" data-a="${x.id}" ${non ? 'disabled' : ''}><img src="${x.logo}" alt=""><span>${x.nom}${non ? `<small>${non}</small>` : ''}</span></button>`;
     }).join('')}</div>`).join('');
     else if (!P.c) corps = `<ul class="chaps">${a.chapitres.map(([id, t]) => { const i = { a: a.id, c: id }; return `<li><button type="button" data-c="${esc(id)}" ${s === 'l' ? `aria-pressed="${pris(i)}"` : ''}><b>${esc(id)}</b> ${esc(t)}</button></li>`; }).join('')}</ul>`;
     else corps = `${s === 'x' ? `<button type="button" class="btn grand" data-t="c">${a.reglable ? 'En classe : choisir l’activité, les niveaux…' : `${pris({ a: a.id, c: P.c, t: 'c' }) ? '✓ ' : ''}En classe : le mode TNI sur cette notion`}</button>${a.reglable ? `<p class="note dejac">${menu.x.filter((x) => x.a === a.id && x.c === P.c && x.t === 'c').map((x) => `✓ ${esc(lireReglages(x.r ?? '')?.resume || 'Réglages habituels de l’appli')}`).join('<br>') || 'QCM, niveaux, type d’exercices, nombre d’écrans, durée : tous les réglages de l’appli.'}</p>` : '<p class="note">Pour choisir ici l’activité et les niveaux, installez la dernière version du module dans cette appli.</p>'}<h3>Espace enseignant</h3>` : ''}<div id="exos"></div>`;

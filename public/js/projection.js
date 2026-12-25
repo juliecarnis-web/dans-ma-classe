@@ -1,6 +1,7 @@
 // Projection au TNI : un écran par élément du menu, sans défilement.
 import { esc, propre } from './valide.js';
 import { ecrans, lireReglages } from './menu.js';
+import { teinte } from './catalogue.js';
 import { Cadre, estOuvert, exercice, montrer, ranger } from './pont.js';
 import { poser, grossir, corps, questions as unites } from './fiche.js';
 import { docsHtml, questionsHtml, aideHtml, nbQuestions, imagesPretes } from './rendu.js';
@@ -29,7 +30,7 @@ export function projeter(menu, depart, ctx) {
       <button class="btn clair" id="pso" title="Sommaire (S)">☰ <span>Sommaire</span></button>
       <button class="btn clair" id="pfs" title="Plein écran (F)" aria-label="Plein écran">⛶</button>
       <button class="btn clair" id="pqu" title="Revenir au menu (Échap)">✕ <span>Menu</span></button></footer>
-    <dialog id="somm" aria-labelledby="somt"><h2 id="somt">Sommaire</h2><ol class="somm">${liste.map((e, k) => `<li><button type="button" data-k="${k}">${esc(nomDe(e))}</button></li>`).join('')}</ol><button class="btn clair" id="somf">Fermer</button></dialog>`;
+    <dialog id="somm" aria-labelledby="somt"><h2 id="somt">Sommaire</h2><ol class="somm">${liste.map((e, k) => `<li${e.i ? ` style="${teinte(ctx.appliDe(e.i.a))}"` : ''}><button type="button" data-k="${k}">${esc(nomDe(e))}</button></li>`).join('')}</ol><button class="btn clair" id="somf">Fermer</button></dialog>`;
   $('#toast').classList.remove('on');
   z.hidden = false; document.body.classList.add('en-projection');
   const scenes = $('#scenes', z), somm = $('#somm', z);

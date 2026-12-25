@@ -4,7 +4,7 @@ Le site de l'enseignante : composer le menu du jour (évaluations, modelage, le�
 **Aucun contenu n'est copié ici** : chapitres, exercices et modes viennent des applis en ligne, à chaque ouverture. Une appli mise à jour l'est aussitôt ici.
 
 ## Comment ça marche
-- `public/js/adresses.js` : les adresses des applis. `public/js/catalogue.js` : matières et logos.
+- `public/js/adresses.js` : les adresses des applis. `public/js/catalogue.js` : matières, logos et couleur de chaque domaine (la même que dans son appli).
 - `public/js/pont.js` parle à chaque appli dans un cadre invisible (`?pont=1`). L'appli répond grâce à ses fichiers `js/pont-prof.js` (commun) et `js/pont-appli.js` (propre à l'appli).
 - Une appli sans ces fichiers propose seulement Leçon et « En classe » : la notion est cochée, il reste à cliquer sur « Commencer » ou « Lancer la séance ».
 - Histoire, Géographie, EMC : l'appli envoie l'exercice, ce site l'affiche. Les dix autres : l'appli fait elle-même sa fiche (`fiche.js` l'affiche telle quelle, pour le PDF et le modelage) et sa projection (son cadre passe devant).

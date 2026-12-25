@@ -35,11 +35,11 @@ button, input { font: inherit; color: inherit; }
 .bloc[data-sec="m"] { --s: var(--violet); } .bloc[data-sec="l"] { --s: var(--jaune); --t: var(--nuit); } .bloc[data-sec="x"] { --s: var(--corail); --t: var(--nuit); }
 .num { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--s); color: var(--t); font: 700 1rem 'Andika', sans-serif; vertical-align: 2px; }
 .items { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
-.items li { display: flex; align-items: center; gap: 10px; background: #f6f5fb; background: color-mix(in srgb, var(--c) 7%, #fff); border-radius: 12px; padding: 6px 6px 6px 10px; }
+.items li { display: flex; align-items: center; gap: 10px; background: var(--doux); border-left: 6px solid var(--c); border-radius: 12px; padding: 8px 4px 8px 10px; }
 .items img { width: 38px; height: 38px; object-fit: contain; flex: none; }
-.quoi { flex: 1; line-height: 1.25; } .quoi b { color: var(--c); } .quoi small { display: block; font-size: .9rem; color: var(--ink2); }
-.quoi .no { background: var(--c); color: #fff; border-radius: 6px; padding: 0 7px; } .quoi .perdu { color: var(--rouge); font-weight: 700; }
-.ordre { display: flex; flex: none; } .ordre button { width: 36px; height: 44px; border: 0; background: none; border-radius: 8px; cursor: pointer; font-size: 1.1rem; } .ordre button:hover:not(:disabled) { background: #fff; } .ordre button:disabled { opacity: .25; }
+.quoi { flex: 1; line-height: 1.25; } .quoi b { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; color: var(--encre); margin-bottom: 2px; } .quoi small { display: block; font-size: .9rem; color: var(--ink2); }
+.quoi .no { background: var(--c); color: var(--sur); border-radius: 6px; padding: 0 7px; } .quoi .perdu { color: var(--rouge); font-weight: 700; }
+.ordre { display: flex; flex: none; } .ordre button { width: 32px; height: 44px; border: 0; background: none; border-radius: 8px; cursor: pointer; font-size: 1.1rem; } .ordre button:hover:not(:disabled) { background: #fff; } .ordre button:disabled { opacity: .25; }
 .btn.grand:not(.clair) { background: var(--nuit); border-color: var(--nuit); }
 .lance { position: sticky; top: 16px; display: grid; gap: 10px; background: var(--pale); border-radius: 16px; padding: 18px; } .lance p { margin: 0; }
 .case { display: flex; gap: 10px; align-items: center; font-size: .95rem; cursor: pointer; } .case input { width: 22px; height: 22px; accent-color: var(--action); flex: none; }
@@ -50,6 +50,11 @@ dialog { border: 0; border-radius: 18px; padding: 20px 22px; width: min(860px, c
 dialog::backdrop { background: rgb(3 18 58 / .55); }
 #reglage { width: min(1500px, calc(100vw - 24px)); height: calc(100vh - 24px); padding: 12px 14px; } #reglage[open] { display: flex; flex-direction: column; } #reglage .dtete { flex: none; flex-wrap: wrap; } #reglage .dtete .note { flex: 1; min-width: 14em; }
 .cadrereg { flex: 1; min-height: 0; border: 2px solid var(--trait); border-radius: 12px; overflow: hidden; } .cadrereg iframe { width: 100%; height: 100%; border: 0; display: block; } .dejac { margin: 8px 0 0; } .quoi .regl { font-size: .84rem; }
+/* Le domaine choisi donne sa couleur à toute la fenêtre. */
+.appli[data-a] { border-left: 6px solid var(--c); background: var(--doux); color: var(--encre); font-weight: 700; } .appli small { font-weight: 400; } .appli[data-a]:hover:not(:disabled) { border-color: var(--c); }
+dialog.teinte { --action: var(--c); --pale: var(--doux); border-top: 10px solid var(--c); } .teinte :is(h2, h3, .fil .lien) { color: var(--encre); }
+.teinte :is(.btn:not(.clair), .chaps b, .exos b) { color: var(--sur); } .teinte .btn.grand:not(.clair) { background: var(--c); border-color: var(--c); } .teinte .btn.clair { border-color: var(--c); }
+.serrures li { border-left: 6px solid var(--c); padding-left: 12px !important; } .somm li[style] button { border-left: 8px solid var(--c); }
 #serrure { width: min(560px, calc(100vw - 24px)); }
 .dtete { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .fil { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 8px; }
