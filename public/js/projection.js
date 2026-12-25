@@ -40,7 +40,7 @@ export function projeter(menu, depart, ctx) {
   function erreur(s, e, relancer) { s.innerHTML = carte(`<h2>Écran indisponible</h2><p>${RAISONS[e.message] ?? 'L’exercice n’a pas pu être ouvert.'}</p><button class="btn">Réessayer</button>`); $('button', s).onclick = relancer; }
 
   function cahier(s) {
-    const evals = menu.e.map((x, k) => ({ no: x.n, texte: `${ctx.appliDe(x.a).nom} – Évaluation ${k + 1} : ${ctx.chapitre(x)}` }));
+    const evals = menu.e.map((x) => ({ no: x.n, texte: `${ctx.appliDe(x.a).nom} : ${ctx.chapitre(x)}` }));
     const dessine = () => { s.innerHTML = pageCahier(dateFr(), evals, s.clientWidth / Math.max(1, s.clientHeight), esc).svg; };
     document.fonts.load("400 40px 'Playwrite FR Moderne'").then(dessine, dessine);
     return { ajuste: dessine };

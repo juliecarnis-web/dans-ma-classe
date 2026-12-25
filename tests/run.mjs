@@ -39,9 +39,19 @@ const src = Object.fromEntries(readdirSync(new URL('../public/js/', import.meta.
 const tout = Object.values(src).join('\n');
 t(!/postMessage\([^;]*['"]\*['"]/.test(tout), 'aucun postMessage vers *');
 t(!/sessionStorage|document\.cookie|indexedDB/.test(tout), 'ni sessionStorage, ni cookie, ni base locale');
-t((tout.match(/localStorage\.setItem/g) || []).length === 1 && [...tout.matchAll(/ecrire\((.*?),/g)].every((m) => /^'menu'|^`chap:|^k$|^k,/.test(m[1])), 'localStorage : menu et chapitres seulement');
+t((tout.match(/localStorage\.setItem/g) || []).length === 1 && [...tout.matchAll(/ecrire\((.*?),/g)].every((m) => /^'menu'|^'trousseau'|^`chap:|^k$|^k,/.test(m[1])), 'localStorage : menu, chapitres et trousseau chiffré seulement');
 t(!/['"]correction|consigne:/i.test(src['papier.js']) && !/corr/.test(src['papier.js']), 'le PDF ne connaît pas les corrections');
 const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
 const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 for (const a of APPLIS) t(contraste(a.couleur, a.surcouleur) >= 4.5 && contraste(a.encre, a.pastel) >= 4.5, `couleurs lisibles : ${a.nom}`);
+// Le trousseau
+const T = await import('../public/js/trousseau.js'), secret = 'quatre mots sans rapport';
+const b1 = await T.creer(secret, { edl: 'mdp-edl-é' }), b2 = await T.retenir('emc', 'mdp-emc');
+t(T.forme(b2) && !/mdp-|quatre|edl|emc/.test(JSON.stringify(b2)) && b1.iv !== b2.iv && b2.tours >= 600000, 'trousseau : bloc illisible, sel et iv neufs');
+T.fermer(); t(!T.ouvert() && T.motDe('edl') === '' && (await T.retenir('x', 'y')) === null, 'trousseau fermé : plus rien en mémoire');
+t(!(await T.ouvrir('quatre mots sans raport', b2)) && !T.ouvert(), 'trousseau : mauvais mot de passe refusé');
+t(await T.ouvrir(` ${secret} `, b2) && T.motDe('edl') === 'mdp-edl-é' && T.motDe('emc') === 'mdp-emc' && T.motDe('constructor') === '', 'trousseau : mots de passe retrouvés');
+T.fermer(); t(!(await T.ouvrir(secret, { ...b2, bloc: b2.bloc.replace(/^./, (c) => (c === 'A' ? 'B' : 'A')) })), 'trousseau modifié : refusé');
+t(![null, {}, { ...b2, tours: 1 }, { ...b2, sel: '<b>' }, { ...b2, v: 2 }].some(T.forme) && !T.assezLong('court') && T.assezLong(secret), 'trousseau : forme et longueur contrôlées');
+t(!/ecrire\([^)]*(connus|mdp|motDe)/.test(src['app.js']) && !/console\./.test(src['trousseau.js'] + src['app.js']), 'aucun mot de passe écrit en clair');
 console.log(`${ko ? '' : '✓ '}${ok} contrôles, ${ko} échec(s).`); process.exit(ko ? 1 : 0);

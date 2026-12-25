@@ -92,7 +92,12 @@ export const estOuvert = (id) => ouverts.has(id);
 export const exercicesDe = (id, chapitre) => (ouverts.get(id)?.exercices ?? []).filter((e) => chapitre === undefined || e.chapitre === chapitre);
 
 /** Essaie le mot de passe. Renvoie '' si c'est ouvert, sinon la raison : mdp, absent, reseau, muet. */
-export async function deverrouiller(a, mdp) {
+const enCours = new Map();
+export function deverrouiller(a, mdp) {
+  if (enCours.has(a.id)) return enCours.get(a.id);
+  const p = essayer(a, mdp).finally(() => enCours.delete(a.id)); enCours.set(a.id, p); return p;
+}
+async function essayer(a, mdp) {
   if (ouverts.has(a.id)) return '';
   const cadre = new Cadre(a, { titre: `Espace enseignant de ${a.nom}` });
   try {
@@ -105,6 +110,8 @@ export async function deverrouiller(a, mdp) {
     return ['mdp', 'absent'].includes(r.raison) ? r.raison : 'reseau';
   } catch { cadre.fermer(); return 'muet'; }
 }
+/** Referme une seule appli. */
+export function refermer(id) { const o = ouverts.get(id); if (!o) return; ouverts.delete(id); o.cadre.fermer(); }
 /** Un exercice complet, images comprises (gardé en mémoire). */
 export function exercice(id, n) {
   const o = ouverts.get(id);

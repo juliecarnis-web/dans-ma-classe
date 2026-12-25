@@ -15,8 +15,11 @@ Les applis n'obéissent qu'à `https://dans-ma-classe.vercel.app`. Si le site ch
 
 ## Sécurité
 - Chaque mot de passe part seulement vers l'adresse exacte de son appli, puis il est oublié. L'appli reste ouverte dans un cadre invisible jusqu'à la fermeture ou l'actualisation de l'onglet.
-- Rien de déchiffré n'est écrit : le navigateur garde uniquement le menu (identifiants) et la liste publique des chapitres. Le lien ne contient que des identifiants.
+- Rien de déchiffré n'est écrit : le navigateur garde uniquement le menu (identifiants), la liste publique des chapitres et, si elle l'a créé, le trousseau chiffré. Le lien ne contient que des identifiants.
 - Chaque message est contrôlé : cadre attendu, origine attendue, forme attendue. Le HTML reçu est nettoyé.
+
+## Le trousseau (facultatif)
+`trousseau.js` : les mots de passe des applis, chiffrés (AES-256-GCM, clé tirée du mot de passe du trousseau par PBKDF2-SHA256, 600 000 tours) et gardés dans le navigateur. Ouvert, il reste en mémoire jusqu'à la fermeture, l'actualisation ou « Tout verrouiller ». Son mot de passe n'est écrit nulle part et ne se retrouve pas. « Enregistrer une copie » donne un fichier chiffré, à reprendre sur un autre ordinateur ; ne pas le mettre dans ce dépôt public. Safari peut effacer les données d'un site non visité pendant 7 jours : garder une copie.
 
 ## Raccourcis pendant la projection
 ← → écran · S sommaire · F plein écran · Échap menu · Espace question suivante · A toutes · C correction · Z agrandir.
@@ -33,7 +36,7 @@ Les marges sont dans la page (`.ppage`), avec `@page { margin: 0 }` : le navigat
 La feuille fait 210 mm de large (Safari agrandit les pages plus étroites) et moins de 277 mm de haut (marge de sécurité contre les feuilles blanches). Les documents côte à côte ont la même hauteur et grandissent quand la page a de la place.
 
 ## Tests
-`npm test` (règles et sécurité), puis `HISTOIRE=../histoire-cm2 MDP='…' python3 tests/e2e.py` (navigateur, Playwright). `HISTOIRE=… APPLIS=… python3 tests/treize.py` parcourt les 13 applis, `tests/reglages.py` leurs réglages « En classe ». Les tests du navigateur attendent les exercices de test, pas ceux du manuel.
+`npm test` (règles et sécurité), puis `HISTOIRE=../histoire-cm2 MDP='…' python3 tests/e2e.py` (navigateur, Playwright). `HISTOIRE=… APPLIS=… python3 tests/treize.py` parcourt les 13 applis, `tests/reglages.py` leurs réglages « En classe », `tests/trousseau.py` le trousseau avec quatre applis. Les tests du navigateur attendent les exercices de test, pas ceux du manuel.
 
 ## Déploiement
 GitHub → Vercel : aucune compilation, dossier de sortie `public` (déjà dans `vercel.json`).

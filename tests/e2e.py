@@ -72,9 +72,9 @@ with sync_playwright() as pw:
           const s = [...document.querySelectorAll('.cahier .souligne')].map(e => [+e.getAttribute('y1'), e.getAttribute('stroke')]); const vb = document.querySelector('.cahier').viewBox.baseVal; return {g, s, w: vb.width, h: vb.height}; }""")
         g = lg['g']; t(re.match(r'(Lundi|Mardi|Mercredi|Jeudi|Vendredi|Samedi|Dimanche) ', g[0]['t']) is not None and g[0]['c'] == '#1d3fa6', f'{N} date du jour')
         t(all(x['c'] == '#c62828' for x in g[1:]) and len(lg['s']) == len(g) and all(s[1] == '#c62828' for s in lg['s']), f'{N} évaluations en rouge, tout souligné en rouge')
-        t([x['t'] for x in g if x['no']] == ['00', '13', '01'] and all(0 < x['x'] < 16 for x in g if x['no']), f'{N} numéros dans la marge')
+        t([x['t'] for x in g if x['no']] == ['N°00', 'N°13', 'N°01'] and 'Évaluation' not in txt and 'Histoire : ' in txt and all(0 < x['x'] < 16 for x in g if x['no']), f'{N} numéros dans la marge')
         t(all(x['y'] % 8 == 0 for x in g) and max(x['x'] for x in g) < lg['w'] and max(x['y'] for x in g) < lg['h'], f'{N} écriture sur les lignes, rien ne dépasse')
-        ys = sorted({x['y'] for x in g}); deb = [x['y'] for x in g if x['no']]; t(all(y - 8 not in ys for y in deb), f'{N} un saut de ligne avant chaque évaluation')
+        noy = {x['y'] for x in g if x['no']}; ty = {x['y'] for x in g if not x['no']}; t(all(y - 8 in ty and y not in ty for y in noy) and min(noy) >= g[0]['y'] + 24, f'{N} le numéro est seul sur la ligne sous son titre')
         t(all(x not in txt for x in ['exercice de test', 'Quelle scène', 'Bastille']), f'{N} le cahier ne montre pas les énoncés')
         p.screenshot(path=CAP / f'cahier{w}.png')
         # Modelage
@@ -121,6 +121,20 @@ with sync_playwright() as pw:
     pages = pdf('long.pdf'); t(all(any(f'Question {k} ' in x for x in pages) for k in range(1, 15)), 'exercice long : rien ne manque')
     # ── Tout verrouiller, puis le lien dans un navigateur neuf (à l'école)
     p.click('#fermer'); t(p.locator('#papier').inner_html() == '' and p.locator('#cadres iframe').count() == 0, 'verrouiller efface les contenus'); c.close()
+    # ── Trousseau : un seul mot de passe
+    c, p = neuf(b, 1366, 768); p.goto(DMC + '/#m=e:histoire.00.01;x:histoire.00.p.00'); pret(p); TR = 'quatre mots sans rapport'; LS = "JSON.stringify({...localStorage})"
+    p.click('#trousseau'); C = p.locator('#serrure input[type=password]'); C.nth(0).fill('court'); C.nth(1).fill('court'); p.click('#serrure .btn:has-text("Créer")'); expect(p.locator('#serrure .cmsg')).to_contain_text('Trop court')
+    C.nth(0).fill(TR); C.nth(1).fill(TR + 'x'); p.click('#serrure .btn:has-text("Créer")'); expect(p.locator('#serrure .cmsg')).to_contain_text('différents')
+    C.nth(1).fill(TR); p.click('#serrure .btn:has-text("Créer")'); H = '#serrure [data-a=histoire]'; p.wait_for_selector(H); p.fill(f'{H} input', 'faux'); p.click(f'{H} .btn:not(.oeil)'); expect(p.locator(f'{H} .cmsg')).to_contain_text('incorrect', timeout=20000)
+    p.fill(f'{H} input', MDP); p.click(f'{H} .btn:not(.oeil)'); expect(p.locator(H)).to_contain_text('✓', timeout=20000); s = p.evaluate(LS); t('trousseau' in s and MDP not in s and TR not in s, 'trousseau enregistré, illisible')
+    with p.expect_download() as dl: p.click('#serrure [data-c]')
+    dl.value.save_as(CAP / 'copie.json'); s = (CAP / 'copie.json').read_text(); t('bloc' in s and MDP not in s and TR not in s, 'copie chiffrée'); p.screenshot(path=CAP / 'trousseau.png')
+    p.reload(); pret(p); p.click('#projeter'); t(p.locator('#serrure input').count() == 1, 'un seul mot de passe demandé'); ouvrir(p, mdp=MDP); expect(p.locator('#serrure .cmsg')).to_contain_text('Ce n’est pas', timeout=20000); p.screenshot(path=CAP / 'trousseau2.png')
+    ouvrir(p, mdp=TR); p.wait_for_selector('.cahier, .quest .cons', timeout=30000); p.click('#pap'); p.wait_for_selector('.quest .cons', timeout=20000); t(True, 'trousseau ouvert : la projection démarre, sans autre mot de passe'); p.click('#pqu')
+    p.click('#fermer'); p.click('[data-sec=e] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="01"]'); ouvrir(p, '#choix', TR); p.wait_for_selector('#exos [data-n]', timeout=30000); t(True, 'verrouillé puis rouvert depuis le choix d’un exercice'); p.click('#choix [data-f]')
+    p.click('#fermer'); p.evaluate("dispatchEvent(new Event('x'))"); p.click('#trousseau'); p.click('#serrure [data-o]'); p.click('#serrure [data-s]'); t('trousseau' not in p.evaluate("Object.entries(localStorage).filter(x => x[1] !== 'null').map(x => x[0]).join()"), 'trousseau oublié : supprimé'); p.set_input_files('#serrure input[type=file]', CAP / 'copie.json'); p.wait_for_selector('#serrure [data-o]'); ouvrir(p, mdp=TR); p.wait_for_selector('#serrure', state='hidden', timeout=20000); t('(1)' in p.locator('#trousseau').inner_text(), 'copie reprise et ouverte'); c.close()
+    # ── Lien préparé le dimanche, projeté le lundi : date du lundi
+    import datetime as dt; c, p = neuf(b, 1366, 768); p.clock.set_fixed_time(dt.datetime(2027, 1, 4, 8, 30)); p.goto(DMC + '/#m=e:histoire.00.01'); pret(p); p.click('#projeter'); p.click('#serrure [data-s]') if p.locator('#serrure[open]').count() else None; p.wait_for_selector('.cahier'); t(p.locator('.cahier text').first.text_content().startswith('Lundi 4 janvier 2027'), 'le cahier porte la date du jour de la projection'); c.close()
     # ── Matin et après-midi
     c, p = neuf(b, 1366, 768); p.goto(DMC + '/#a=e:histoire.00.01;l:histoire.03'); pret(p); M, A = '[data-demi=matin]', '[data-demi=aprem]'
     t(p.locator(f'{M} .items li').count() == 0 and p.locator(f'{A} .items li').count() == 2 and p.locator('#projeter').is_disabled() and p.locator('#projeter-a').is_enabled(), 'lien de l’après-midi seul')

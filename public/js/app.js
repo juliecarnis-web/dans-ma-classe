@@ -1,8 +1,9 @@
 // Dans ma classe ! — composer le menu du jour, le projeter, l'imprimer, le partager.
 import { MATIERES, APPLIS, appliDe, teinte } from './catalogue.js';
 import { MAX, vide, MOMENTS, nettoyerJour, coderJour, decoderJour, estVide, protegees, ecrireReglages, lireReglages } from './menu.js';
-import { Cadre, actualiser, estOuvert, exercicesDe, exercice, deverrouiller, verrouillerTout } from './pont.js';
+import { Cadre, actualiser, estOuvert, exercicesDe, exercice, deverrouiller, refermer, verrouillerTout } from './pont.js';
 import { chapitresOk, reglagesOk, esc } from './valide.js';
+import * as T from './trousseau.js';
 import { projeter } from './projection.js';
 import { preparer, imprimer } from './papier.js';
 
@@ -10,7 +11,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const app = $('#app'), IDS = APPLIS.map((a) => a.id);
 
-// ───── Mémoire du navigateur : le menu (identifiants) et la liste publique des chapitres. Jamais d'exercice ni de mot de passe.
+// ───── Mémoire du navigateur : le menu (identifiants) et la liste publique des chapitres. Jamais d'exercice.
+// Seul cas où des mots de passe y sont : le trousseau, chiffré (trousseau.js), et seulement si l'enseignante l'a créé.
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(`dans-ma-classe:${k}`)) ?? d; } catch { return d; } };
 const ecrire = (k, v) => { try { localStorage.setItem(`dans-ma-classe:${k}`, JSON.stringify(v)); } catch { /* navigation privée */ } };
 let jour = nettoyerJour(lire('menu', null), IDS);
@@ -67,38 +69,144 @@ function dessinerCommun() {
   $('#lien').disabled = !pleins.length; $('#lienvu').hidden = true;
   $('#quoilien').textContent = pleins.length ? `Le lien contient : ${pleins.map((d) => DEMIS[d].nom.toLowerCase()).join(' et ')}.` : 'Composez au moins un menu : le lien emportera le matin, l’après-midi, ou les deux.';
   const p = [...new Set(Object.values(jour).flatMap((m) => protegees(m)))], ouvertes = IDS.filter(estOuvert);
-  $('#cles').innerHTML = `${p.length ? `<button type="button" class="btn clair" id="ouvrir">${p.every(estOuvert) ? '🔓 Applis déverrouillées' : `🔒 Déverrouiller (${p.filter((a) => !estOuvert(a)).length})`}</button>` : ''}${ouvertes.length ? '<button type="button" class="lien" id="fermer">Tout verrouiller</button>' : ''}`;
+  $('#cles').innerHTML = `${p.length ? `<button type="button" class="btn clair" id="ouvrir">${p.every(estOuvert) ? '🔓 Applis déverrouillées' : `🔒 Déverrouiller (${p.filter((a) => !estOuvert(a)).length})`}</button>` : ''}${ouvertes.length || T.ouvert() ? '<button type="button" class="lien" id="fermer">Tout verrouiller</button>' : ''}<button type="button" class="lien" id="trousseau">🔑 ${T.ouvert() ? `Mon trousseau (${T.nombre()})` : coffre() ? 'Ouvrir le trousseau' : 'Créer un trousseau'}</button>`;
+  $('#trousseau').onclick = panneauTrousseau;
   if (p.length) $('#ouvrir').onclick = () => serrure(p);
-  if (ouvertes.length) $('#fermer').onclick = () => { verrouillerTout(); $('#papier').innerHTML = ''; dessiner(); annonce('Espaces enseignants verrouillés.'); };
+  if ($('#fermer')) $('#fermer').onclick = () => { verrouillerTout(); T.fermer(); connus.clear(); $('#papier').innerHTML = ''; dessiner(); annonce('Espaces enseignants verrouillés.'); };
 }
 
-// ───── Mots de passe : un par appli, transmis à l'appli puis oubliés
+// ───── Mots de passe : un par appli, transmis à l'appli ; retenus seulement en mémoire, et dans le trousseau chiffré s'il existe
 const MSG = { mdp: 'Mot de passe incorrect. Vérifiez avec 👁, puis réessayez.', absent: 'Cette appli n’a pas encore d’espace enseignant en ligne.', reseau: 'Le contenu ne s’est pas ouvert (connexion ?). Réessayez.', muet: 'L’appli ne répond pas. Vérifiez la connexion, puis réessayez.' };
+const connus = new Map(); // appli → mot de passe vérifié pendant cette séance (mémoire seulement), pour le ranger si un trousseau est créé
+const coffre = () => { const t = lire('trousseau', null); return T.forme(t) ? t : null; };
+let dernier = null; // dernier bloc chiffré, pour la copie
+let rang = Promise.resolve(); // un enregistrement à la fois
+const garder = (f) => { rang = rang.then(async () => { const t = await f(); if (!t) return true; dernier = t; ecrire('trousseau', t); const ok = coffre()?.bloc === t.bloc; if (!ok) annonce('Ce navigateur n’enregistre rien (navigation privée ?) : le trousseau sera perdu à la fermeture.'); return ok; }); return rang; };
 let nf = 0;
-function formulaire(a, onOk) {
-  const f = document.createElement('form'), id = `mdp-${a.id}-${nf++}`; f.className = 'cle'; f.autocomplete = 'off';
-  f.innerHTML = `<label for="${id}">Mot de passe de ${esc(a.nom)}</label><div class="clel"><input class="champ" id="${id}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="200"><button type="button" class="btn clair oeil" aria-label="Afficher le mot de passe" aria-pressed="false">👁</button><button class="btn">Ouvrir</button></div><p class="cmsg" role="alert"></p>`;
-  const champ = $('input', f), oeil = $('.oeil', f);
-  oeil.onclick = () => { const v = champ.type === 'password'; champ.type = v ? 'text' : 'password'; oeil.setAttribute('aria-pressed', String(v)); champ.focus(); };
+/** Un champ de mot de passe avec 👁. essai(valeur) renvoie '' si c'est bon, sinon le message à afficher. */
+function champMdp(texte, bouton, essai, { neuf = false } = {}) {
+  const f = document.createElement('form'), id = `mdp-${nf++}`; f.className = 'cle'; f.autocomplete = 'off';
+  const champ = (k, t) => `<label for="${id}${k}">${t}</label><div class="clel"><input class="champ" id="${id}${k}" type="password" autocomplete="${neuf ? 'new-password' : 'off'}" autocapitalize="off" spellcheck="false" required maxlength="200">${k ? '' : '<button type="button" class="btn clair oeil" aria-label="Afficher le mot de passe" aria-pressed="false">👁</button>'}${neuf && !k ? '' : `<button class="btn">${bouton}</button>`}</div>`;
+  f.innerHTML = `${champ('', texte)}${neuf ? champ('b', 'Le même, encore une fois') : ''}<p class="cmsg" role="alert"></p>`;
+  const L = $$('input', f), oeil = $('.oeil', f), m = $('.cmsg', f), b = $('.btn:not(.oeil)', f);
+  oeil.onclick = () => { const v = L[0].type === 'password'; L.forEach((c) => { c.type = v ? 'text' : 'password'; }); oeil.setAttribute('aria-pressed', String(v)); L[0].focus(); };
   f.onsubmit = async (e) => {
-    e.preventDefault(); const b = $('.btn:not(.oeil)', f), m = $('.cmsg', f); if (b.disabled) return;
+    e.preventDefault(); if (b.disabled) return;
+    if (neuf && L[0].value !== L[1].value) { m.textContent = 'Les deux mots de passe sont différents.'; L[1].select(); return; }
     b.disabled = true; m.textContent = 'Vérification…';
-    const r = await deverrouiller(a, champ.value);
-    b.disabled = false;
-    if (!r) { champ.value = ''; dessiner(); onOk(); return; }
-    m.textContent = MSG[r]; champ.select();
+    const r = await essai(L[0].value);
+    b.disabled = false; m.textContent = r;
+    if (r) L[0].select(); else L.forEach((c) => { c.value = ''; });
   };
   return f;
 }
+const formAppli = (a, onOk) => champMdp(`Mot de passe de ${esc(a.nom)}`, 'Ouvrir', async (mdp) => {
+  const r = await deverrouiller(a, mdp); if (r) return MSG[r];
+  connus.set(a.id, mdp); if (T.ouvert()) await garder(() => T.retenir(a.id, mdp));
+  dessiner(); onOk(); return '';
+});
+const formTrousseau = (onOk) => champMdp('🔑 Mot de passe du trousseau', 'Ouvrir', async (mdp) => {
+  const t = coffre(); if (!t || !(await T.ouvrir(mdp, t))) return 'Ce n’est pas le mot de passe du trousseau. Vérifiez avec 👁, puis réessayez.';
+  if ([...connus.keys()].some((id) => !T.connait(id))) for (const [id, m] of connus) if (!T.connait(id)) await garder(() => T.retenir(id, m));
+  dessiner(); onOk(); preouvrir(); return '';
+});
+// Le trousseau ouvre les applis deux par deux : un ordinateur de classe est vite saturé.
+let places = 2; const attente = [];
+async function parTrousseau(a) {
+  if (estOuvert(a.id)) return '';
+  if (places) places--; else await new Promise((ok) => attente.push(ok));
+  try {
+    const mdp = T.motDe(a.id); if (!mdp) return estOuvert(a.id) ? '' : 'mdp';
+    const r = await deverrouiller(a, mdp);
+    if (r === 'mdp' && T.motDe(a.id) === mdp) await garder(() => T.retenir(a.id, '')); // changé dans l'appli depuis
+    return r;
+  } finally { const n = attente.shift(); if (n) n(); else places++; }
+}
+/** Dès que le trousseau est ouvert, les applis du menu s'ouvrent en coulisse. */
+function preouvrir() { for (const id of new Set(Object.values(jour).flatMap((m) => protegees(m)))) if (T.connait(id) && !estOuvert(id)) parTrousseau(appliDe(id)).then((r) => { if (!r) { dessiner(); choisir.paint?.(); } }); }
+/** De quoi ouvrir une appli : le trousseau s'il existe, sinon son mot de passe. */
+function formulaire(a, onOk) {
+  const z = document.createElement('div'); z.className = 'zcle';
+  const appli = (note = '') => { z.innerHTML = note ? `<p class="note">${note}</p>` : ''; z.append(formAppli(a, onOk)); $('input', z).focus(); };
+  const auto = async () => {
+    z.innerHTML = `<p class="note" role="status">🔑 ${esc(a.nom)} : ouverture avec le trousseau…</p>`;
+    const r = await parTrousseau(a); if (!z.isConnected) return;
+    if (!r) { dessiner(); onOk(); } else appli(r === 'mdp' ? `Le mot de passe de ${esc(a.nom)} a changé. Tapez le nouveau : il ira dans le trousseau.` : MSG[r]);
+  };
+  const suite = () => (T.connait(a.id) ? auto() : appli('Une seule fois : ce mot de passe ira dans le trousseau.'));
+  if (T.ouvert()) queueMicrotask(suite);
+  else if (coffre()) {
+    z.append(formTrousseau(suite));
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lien', textContent: `Taper seulement le mot de passe de ${a.nom}` }); b.onclick = () => appli(); z.append(b);
+  } else z.append(formAppli(a, onOk));
+  return z;
+}
 /** Panneau « Déverrouiller ». suite : ce qui attend l'ouverture ; sinon : bouton pour continuer sans tout ouvrir. */
 function serrure(ids, { suite = null, sinon = '' } = {}) {
-  const d = $('#serrure');
-  const go = () => { d.close(); suite?.(); };
+  const d = $('#serrure'); let sans = false;
+  const go = () => { if (!d.open) return; d.close(); suite?.(); };
   const paint = () => {
-    d.innerHTML = `<div class="dtete"><h2 id="serrt">🔒 Déverrouiller</h2><button type="button" class="btn clair" data-f>Fermer</button></div><p class="note">Un mot de passe par appli, une seule fois par séance. Il est oublié quand vous fermez l’onglet ou actualisez la page.</p><ul class="serrures"></ul>${suite && sinon ? `<button type="button" class="btn clair" data-s>${sinon}</button>` : ''}`;
-    for (const id of ids) { const li = document.createElement('li'); li.dataset.a = id; li.style.cssText = teinte(appliDe(id)); if (estOuvert(id)) li.innerHTML = `<p class="ok">🔓 ${esc(appliDe(id).nom)} : ouverte.</p>`; else li.append(formulaire(appliDe(id), () => { if (suite && ids.every(estOuvert)) go(); else paint(); })); $('.serrures', d).append(li); }
-    $('[data-f]', d).onclick = () => d.close(); const s = $('[data-s]', d); if (s) s.onclick = go;
+    const cle = coffre() && !T.ouvert() && !sans && !ids.every(estOuvert);
+    d.innerHTML = `<div class="dtete"><h2 id="serrt">🔒 Déverrouiller</h2><button type="button" class="btn clair" data-f>Fermer</button></div><p class="note">${cle ? 'Un seul mot de passe : le trousseau ouvre toutes les applis du menu.' : 'Une seule fois par séance : tout est oublié quand vous fermez l’onglet ou actualisez la page.'}</p><ul class="serrures"></ul>${suite && sinon ? `<button type="button" class="btn clair" data-s>${sinon}</button>` : ''}${coffre() ? '' : '<p class="note astuce">🔑 Trop de mots de passe ? <button type="button" class="lien" data-t>Créer un trousseau</button> pour n’en taper qu’un.</p>'}`;
+    const u = $('.serrures', d);
+    if (cle) {
+      const li = document.createElement('li'); li.append(formTrousseau(paint)); u.append(li);
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lien', textContent: 'Taper les mots de passe un par un' }); b.onclick = () => { sans = true; paint(); }; u.after(b);
+    } else for (const id of ids) {
+      const li = document.createElement('li'), a = appliDe(id); li.dataset.a = id; li.style.cssText = teinte(a);
+      const ouverte = () => { li.innerHTML = `<p class="ok">🔓 ${esc(a.nom)} : ouverte.</p>`; };
+      u.append(li);
+      if (estOuvert(id)) ouverte(); else if (sans) li.append(formAppli(a, () => fait())); else li.append(formulaire(a, () => fait()));
+      const fait = () => { ouverte(); if (suite && ids.every(estOuvert)) go(); else if (!d.contains(document.activeElement?.closest?.('form'))) $('input', d)?.focus(); };
+    }
+    $('[data-f]', d).onclick = () => d.close(); const s = $('[data-s]', d); if (s) s.onclick = go; const t = $('[data-t]', d); if (t) t.onclick = panneauTrousseau;
     $('input', d)?.focus();
+  };
+  paint(); if (!d.open) d.showModal();
+}
+/** Le trousseau : le créer, l'ouvrir, y ranger les mots de passe, en garder une copie. */
+function panneauTrousseau() {
+  const d = $('#serrure');
+  const tete = (t) => `<div class="dtete"><h2 id="serrt">🔑 ${t}</h2><button type="button" class="btn clair" data-f>Fermer</button></div>`;
+  const reprise = '<label class="btn clair fichier">Reprendre une copie<input type="file" accept=".json,application/json" class="cachefichier"></label>';
+  const paint = () => {
+    if (T.ouvert()) {
+      d.innerHTML = `${tete('Mon trousseau')}<p class="note">Rangez ici le mot de passe de chaque appli, une seule fois. Chacun est vérifié avant d’être enregistré.</p><ul class="serrures"></ul><div class="actions"><button type="button" class="btn clair" data-c>Enregistrer une copie</button></div><p class="note">La copie est chiffrée. Elle sert à retrouver le trousseau sur l’ordinateur de la classe, ou si le navigateur l’efface.</p>`;
+      for (const a of APPLIS.filter((x) => (x.pont && x.protege) || T.connait(x.id))) {
+        const li = document.createElement('li'); li.dataset.a = a.id; li.style.cssText = teinte(a); $('.serrures', d).append(li);
+        const range = () => { li.innerHTML = `<p class="ok">✓ ${esc(a.nom)} <button type="button" class="lien" data-x aria-label="Retirer ${esc(a.nom)} du trousseau">Retirer</button></p>`; $('[data-x]', li).onclick = async () => { await garder(() => T.retenir(a.id, '')); connus.delete(a.id); dessiner(); vide1(); }; };
+        const vide1 = () => { li.replaceChildren(champMdp(`Mot de passe de ${esc(a.nom)}`, 'Ranger', async (mdp) => {
+          const deja = estOuvert(a.id); if (deja) refermer(a.id);
+          const r = await deverrouiller(a, mdp); if (r) return MSG[r];
+          connus.set(a.id, mdp); await garder(() => T.retenir(a.id, mdp));
+          if (!deja && !Object.values(jour).some((m) => protegees(m).includes(a.id))) refermer(a.id); // pas au menu : inutile de la garder ouverte
+          dessiner(); range(); $('input', d)?.focus(); return '';
+        })); };
+        if (T.connait(a.id)) range(); else vide1();
+      }
+      $('[data-c]', d).onclick = () => { const u = URL.createObjectURL(new Blob([JSON.stringify(coffre() ?? dernier)], { type: 'application/json' })); Object.assign(document.createElement('a'), { href: u, download: 'trousseau-dans-ma-classe.json' }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000); annonce('Copie chiffrée enregistrée dans vos téléchargements.'); };
+    } else if (coffre()) {
+      d.innerHTML = `${tete('Ouvrir le trousseau')}<div class="zcle"></div><button type="button" class="lien" data-o>J’ai oublié ce mot de passe</button> ${reprise}`;
+      $('.zcle', d).append(formTrousseau(() => d.close()));
+      $('[data-o]', d).onclick = () => {
+        d.innerHTML = `${tete('Mot de passe oublié')}<p>Il ne peut pas être retrouvé. Vous pouvez supprimer ce trousseau et en créer un autre : il faudra y ranger de nouveau le mot de passe de chaque appli. Vos applis et leurs exercices ne changent pas.</p><div class="actions"><button type="button" class="btn" data-s>Supprimer le trousseau</button><button type="button" class="btn clair" data-r>Revenir</button></div>`;
+        $('[data-s]', d).onclick = () => { ecrire('trousseau', null); dessiner(); paint(); }; $('[data-r]', d).onclick = paint; $('[data-f]', d).onclick = () => d.close();
+      };
+    } else {
+      d.innerHTML = `${tete('Créer un trousseau')}<p>Un seul mot de passe par séance, et toutes vos applis s’ouvrent.</p><p class="note">Vos mots de passe seront enregistrés dans ce navigateur, <b>chiffrés</b> : illisibles sans celui du trousseau. Choisissez-le long (${T.MINI} caractères au moins, par exemple quatre mots sans rapport), différent des autres, et notez-le en lieu sûr : il ne pourra pas être retrouvé.</p><div class="zcle"></div>${reprise}`;
+      $('.zcle', d).append(champMdp('Mot de passe du nouveau trousseau', 'Créer', async (mdp) => {
+        if (!T.assezLong(mdp)) return `Trop court : ${T.MINI} caractères au moins.`;
+        if ([...connus.values()].includes(mdp)) return 'Choisissez un mot de passe différent de ceux de vos applis.';
+        await garder(() => T.creer(mdp, Object.fromEntries(connus))); dessiner(); paint(); return '';
+      }, { neuf: true }));
+    }
+    $('[data-f]', d).onclick = () => d.close();
+    const f = $('.cachefichier', d); if (f) f.onchange = async () => {
+      let t = null; try { if (f.files[0].size < 100000) t = JSON.parse(await f.files[0].text()); } catch { /* fichier illisible */ }
+      if (!T.forme(t)) { annonce('Ce fichier n’est pas une copie du trousseau.'); return; }
+      ecrire('trousseau', { trousseau: t.trousseau, v: 1, tours: t.tours, sel: t.sel, iv: t.iv, bloc: t.bloc }); dessiner(); paint(); annonce('Copie reprise. Ouvrez-la avec le mot de passe du trousseau.');
+    };
+    $('input:not([type=file])', d)?.focus();
   };
   paint(); if (!d.open) d.showModal();
 }

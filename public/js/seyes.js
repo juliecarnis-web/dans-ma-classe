@@ -22,7 +22,7 @@ export function couper(texte, large, m = mesure) {
   return [...out, l];
 }
 const X = S.marge + 2.5;
-/** Page de cahier : la date, puis les évaluations. lignes[] = { date } ou { no, texte } ; renvoie { svg, rangs }.
+/** Page de cahier : la date, puis les évaluations. chaque évaluation = son titre, puis « N°… » dans la marge, une ligne plus bas ; renvoie { svg, rangs }.
  *  On prend les plus grands carreaux possibles pour que tout tienne sur l'écran, sans défiler. */
 export function pageCahier(date, evals, ratio, esc) {
   let R = 6, rendu;
@@ -31,7 +31,8 @@ export function pageCahier(date, evals, ratio, esc) {
     let k = 1, ok = true;
     const poser = (texte, no, couleur) => couper(texte, w - X - 2.5).forEach((t, j) => { if (mesure(t) > w - X - 1) ok = false; rendu.push({ y: k * 8, t, no: j ? '' : no, couleur }); k++; });
     poser(date, '', BLEU); if (rendu.length > 1) ok = false; // la date reste sur une ligne
-    for (const e of evals) { k++; poser(e.texte, e.no, ROUGE); }
+    if (evals.length) k++; // une ligne sautée après la date
+    for (const e of evals) { poser(e.texte, '', ROUGE); rendu.push({ y: k * 8, t: '', no: `N°${e.no}`, couleur: ROUGE }); k++; } // la ligne du numéro sépare aussi les titres
     if (!ok || k > R) continue;
     if (k < R) rendu.forEach((l) => { l.y += 8; }); // s'il reste une ligne, on saute la première
     break;
@@ -40,8 +41,8 @@ export function pageCahier(date, evals, ratio, esc) {
   const exposants = (t) => esc(t).replace(/ᵉʳ|ᵉ/g, (c) => `<tspan font-size="2.9" dy="-1.6">${c === 'ᵉ' ? 'e' : 'er'}</tspan><tspan dy="1.6">\u200b</tspan>`);
   const trait = (x, y, l) => `<line class="souligne" x1="${r(x)}" y1="${r(y + 1.35)}" x2="${r(x + l)}" y2="${r(y + 1.35)}" stroke="${ROUGE}" stroke-width=".35"/>`;
   const corps = rendu.map(({ y, t, no, couleur }) => {
-    const lt = mesure(t.replace(/ᵉ/g, 'e')), ln = no ? mesure(no) : 0, xn = S.marge - 2 - ln;
-    return `${no ? `<text class="no" x="${r(xn)}" y="${y}" fill="${couleur}">${esc(no)}</text>${trait(xn, y, ln)}` : ''}<text class="lg" x="${X}" y="${y}" fill="${couleur}">${exposants(t)}</text>${trait(X, y, lt)}`;
+    const lt = t ? mesure(t.replace(/ᵉ/g, 'e')) : 0, large = no ? mesure(no) : 0, z = Math.min(1, (S.marge - 2.6) / (large || 1)), ln = large * z, xn = S.marge - 1.3 - ln; // le numéro tient toujours dans la marge
+    return `${no ? `<text class="no" x="${r(xn)}" y="${y}" fill="${couleur}"${z < 1 ? ` font-size="${r(S.corps * z)}"` : ''}>${esc(no)}</text>${trait(xn, y, ln)}` : ''}${t ? `<text class="lg" x="${X}" y="${y}" fill="${couleur}">${exposants(t)}</text>${trait(X, y, lt)}` : ''}`;
   }).join('');
   return { rangs: R, svg: svg(w, h, `${lignes(w, h)}<g font-family="${POLICE}" font-size="${S.corps}" font-weight="400">${corps}</g>`, 'cahier') };
 }
