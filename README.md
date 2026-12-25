@@ -1,0 +1,32 @@
+# Dans ma classe ! (CM2)
+
+Le site de l'enseignante : composer le menu du jour (évaluations, modelage, leçon, entraînements), le projeter au TNI, imprimer les évaluations.
+**Aucun contenu n'est copié ici** : chapitres, exercices et modes viennent des applis en ligne, à chaque ouverture. Une appli mise à jour l'est aussitôt ici.
+
+## Comment ça marche
+- `public/js/adresses.js` : les adresses des applis. `public/js/catalogue.js` : matières et logos.
+- `public/js/pont.js` parle à chaque appli dans un cadre invisible (`?pont=1`). L'appli répond grâce à ses fichiers `js/pont-prof.js` (commun) et `js/pont-appli.js` (propre à l'appli).
+- Une appli sans ces fichiers propose seulement Leçon et « En classe » : la notion est cochée, il reste à cliquer sur « Commencer » ou « Lancer la séance ».
+- Histoire, Géographie, EMC : l'appli envoie l'exercice, ce site l'affiche. Les dix autres : l'appli fait elle-même sa fiche (`fiche.js` l'affiche telle quelle, pour le PDF et le modelage) et sa projection (son cadre passe devant).
+- `menu.js` : le menu et le lien · `projection.js` : les écrans · `seyes.js` : le cahier · `stylo.js` : le stylo · `papier.js` : le PDF · `valide.js` : contrôle de tout ce qui arrive des applis.
+
+## Adresse du site
+Les applis n'obéissent qu'à `https://dans-ma-classe.vercel.app`. Si le site change d'adresse, corriger `ORIGINES` dans `js/pont-prof.js` de **chaque** appli, puis les redéployer.
+
+## Sécurité
+- Chaque mot de passe part seulement vers l'adresse exacte de son appli, puis il est oublié. L'appli reste ouverte dans un cadre invisible jusqu'à la fermeture ou l'actualisation de l'onglet.
+- Rien de déchiffré n'est écrit : le navigateur garde uniquement le menu (identifiants) et la liste publique des chapitres. Le lien ne contient que des identifiants.
+- Chaque message est contrôlé : cadre attendu, origine attendue, forme attendue. Le HTML reçu est nettoyé.
+
+## Raccourcis pendant la projection
+← → écran · S sommaire · F plein écran · Échap menu · Espace question suivante · A toutes · C correction · Z agrandir.
+Après un clic dans une appli (Leçon, En classe), c'est elle qui reçoit le clavier : utiliser les boutons ‹ › du bas.
+
+## Tests
+`npm test` (règles et sécurité), puis `HISTOIRE=../histoire-cm2 MDP='…' python3 tests/e2e.py` (navigateur, Playwright). `HISTOIRE=… APPLIS=… python3 tests/treize.py` parcourt les 13 applis. Les tests du navigateur attendent les exercices de test, pas ceux du manuel.
+
+## Déploiement
+GitHub → Vercel : aucune compilation, dossier de sortie `public` (déjà dans `vercel.json`).
+
+## Lisibilité
+Pendant la projection, le texte prend la plus grande taille qui tient à l'écran. Un exercice trop long est partagé en parties (▲ ▼) au lieu d'être rétréci. La leçon est agrandie ; A− et A+ règlent la taille.

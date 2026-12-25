@@ -1,0 +1,51 @@
+// Papier Seyès en SVG : mêmes lignes, couleurs et proportions que les versos des BEX. Unité : le mm du cahier (carreau de 8 mm).
+export const S = { carreau: 8, marge: 16, corps: 4.6 }; // marge de 2 carreaux, comme les versos BEX agrandis
+export const POLICE = "'Playwrite FR Moderne', 'Segoe Script', cursive";
+export const ROUGE = '#c62828', BLEU = '#1d3fa6';
+const r = (v) => Math.round(v * 1000) / 1000;
+/** Lignes du Seyès pour une zone de w × h mm. marge = 0 : sans marge. */
+export function lignes(w, h, marge = S.marge) {
+  let l = `<rect width="${r(w)}" height="${r(h)}" fill="#ffffff"/>`;
+  for (let k = 1; k * 2 < h; k++) if (k % 4) l += `<line x1="0" y1="${k * 2}" x2="${r(w)}" y2="${k * 2}" stroke="#c6cdea" stroke-width=".12"/>`;
+  for (let x = marge + 8; x < w; x += 8) l += `<line x1="${r(x)}" y1="0" x2="${r(x)}" y2="${r(h)}" stroke="#c6cdea" stroke-width=".12"/>`;
+  for (let k = 1; k * 8 < h; k++) l += `<line class="gl" x1="0" y1="${k * 8}" x2="${r(w)}" y2="${k * 8}" stroke="#7d84c4" stroke-width=".25"/>`;
+  return l + (marge ? `<line x1="${marge}" y1="0" x2="${marge}" y2="${r(h)}" stroke="#d9403a" stroke-width=".35"/>` : '');
+}
+export const svg = (w, h, dedans, cls = '') => `<svg class="seyes ${cls}" viewBox="0 0 ${r(w)} ${r(h)}" preserveAspectRatio="xMinYMin meet" xmlns="http://www.w3.org/2000/svg">${dedans}</svg>`;
+
+let cv = null;
+const mesure = (t) => { cv ??= document.createElement('canvas').getContext('2d'); cv.font = `400 100px ${POLICE}`; return cv.measureText(t).width / 100 * S.corps; };
+/** Coupe un texte en lignes qui tiennent dans « large » mm. */
+export function couper(texte, large, m = mesure) {
+  const out = []; let l = '';
+  for (const mot of texte.split(' ')) { const e = l ? `${l} ${mot}` : mot; if (l && m(e) > large) { out.push(l); l = mot; } else l = e; }
+  return [...out, l];
+}
+const X = S.marge + 2.5;
+/** Page de cahier : la date, puis les évaluations. lignes[] = { date } ou { no, texte } ; renvoie { svg, rangs }.
+ *  On prend les plus grands carreaux possibles pour que tout tienne sur l'écran, sans défiler. */
+export function pageCahier(date, evals, ratio, esc) {
+  let R = 6, rendu;
+  for (; R < 60; R++) {
+    const w = R * 8 * ratio; rendu = [];
+    let k = 1, ok = true;
+    const poser = (texte, no, couleur) => couper(texte, w - X - 2.5).forEach((t, j) => { if (mesure(t) > w - X - 1) ok = false; rendu.push({ y: k * 8, t, no: j ? '' : no, couleur }); k++; });
+    poser(date, '', BLEU); if (rendu.length > 1) ok = false; // la date reste sur une ligne
+    for (const e of evals) { k++; poser(e.texte, e.no, ROUGE); }
+    if (!ok || k > R) continue;
+    if (k < R) rendu.forEach((l) => { l.y += 8; }); // s'il reste une ligne, on saute la première
+    break;
+  }
+  const h = R * 8, w = h * ratio;
+  const exposants = (t) => esc(t).replace(/ᵉʳ|ᵉ/g, (c) => `<tspan font-size="2.9" dy="-1.6">${c === 'ᵉ' ? 'e' : 'er'}</tspan><tspan dy="1.6">\u200b</tspan>`);
+  const trait = (x, y, l) => `<line class="souligne" x1="${r(x)}" y1="${r(y + 1.35)}" x2="${r(x + l)}" y2="${r(y + 1.35)}" stroke="${ROUGE}" stroke-width=".35"/>`;
+  const corps = rendu.map(({ y, t, no, couleur }) => {
+    const lt = mesure(t.replace(/ᵉ/g, 'e')), ln = no ? mesure(no) : 0, xn = S.marge - 2 - ln;
+    return `${no ? `<text class="no" x="${r(xn)}" y="${y}" fill="${couleur}">${esc(no)}</text>${trait(xn, y, ln)}` : ''}<text class="lg" x="${X}" y="${y}" fill="${couleur}">${exposants(t)}</text>${trait(X, y, lt)}`;
+  }).join('');
+  return { rangs: R, svg: svg(w, h, `${lignes(w, h)}<g font-family="${POLICE}" font-size="${S.corps}" font-weight="400">${corps}</g>`, 'cahier') };
+}
+export function dateFr(d = new Date()) {
+  const j = d.getDate(), t = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} ${j === 1 ? '1ᵉʳ' : j} ${d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}`;
+  return t[0].toUpperCase() + t.slice(1);
+}
