@@ -61,7 +61,8 @@ with sync_playwright() as pw:
     t(all('vercel' not in x and not re.search(r'\d sur \d', x) for x in pages), 'ni adresse, ni numéro de page du navigateur')
     p.evaluate("document.querySelector('#toast').textContent = ''"); p.check('#lignes'); p.click('#pdf'); expect(p.locator('#toast')).to_contain_text('fenêtre d’impression', timeout=20000); sp = pdf('seyes.pdf')
     S = p.evaluate("(() => { const z = document.querySelector('#papier'); z.hidden = false; const mm = 96 / 25.4, r = [...document.querySelectorAll('.ppage')].map(s => [s.getBoundingClientRect().height / mm, s.querySelectorAll('.pex').length, s.querySelectorAll('.pseyes').length, ...[...s.querySelectorAll('.pseyes')].map(e => e.getBoundingClientRect().height / mm / 8)]); z.hidden = true; return r; })()")
-    t(len(sp) == len(S) and all(x[0] <= 286 and x[2] == x[1] and all(abs(y - round(y)) < .01 and y >= 6 for y in x[3:]) for x in S), f'Seyès : un espace par exercice, carreaux de 8 mm, une feuille par page {S}'); p.uncheck('#lignes')
+    t(len(sp) == len(S) and all(x[0] <= 277 and x[2] == x[1] and all(abs(y - round(y)) < .01 and y > 5.99 for y in x[3:]) for x in S), f'Seyès : un espace par exercice, carreaux de 8 mm, une feuille par page {S}'); p.uncheck('#lignes')
+    p.pdf(path=CAP / 'safari.pdf', width='744px', height='1052px'); t(len(subprocess.run(['pdftotext', CAP / 'safari.pdf', '-'], capture_output=True, text=True).stdout.split('\f')) - 1 == len(S), 'page réduite (Safari, imprimante) : ni feuille blanche, ni en-tête seul')
     # ── Projection au TNI, trois tailles d'écran
     for w, h in [(1920, 1080), (1366, 768), (1280, 720), (1024, 768), (820, 1180)]:
         p.wait_for_function('!document.fullscreenElement'); p.wait_for_timeout(300); p.set_viewport_size({'width': w, 'height': h}); N = f'{w}×{h}'
