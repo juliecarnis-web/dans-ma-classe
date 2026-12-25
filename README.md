@@ -25,8 +25,11 @@ Après un clic dans une appli (Leçon, En classe), c'est elle qui reçoit le cla
 ## « En classe » : les réglages
 Le bouton « En classe : choisir l'activité, les niveaux… » ouvre l'écran de réglages de l'appli elle-même. Les choix (activité, niveaux, durée, nombre d'écrans…) sont gardés dans le menu et dans le lien, jamais de contenu. ⚙ dans la liste les modifie ; ⚙ Réglages pendant la projection change la séance sans toucher au menu.
 
+## Matin et après-midi
+Deux menus indépendants (`jour.matin`, `jour.aprem`), avec les mêmes possibilités. Le lien contient les demi-journées remplies : `#m=…`, `#a=…` ou `#m=…&a=…`. Les anciens liens `#m=…` et l'ancien menu enregistré deviennent ceux du matin.
+
 ## PDF des évaluations
-Les marges sont dans la page (`.ppage`), avec `@page { margin: 0 }` : le navigateur n'a pas la place d'écrire son titre, son adresse et sa date. Case « espace Seyès » : carreaux de 8 mm, 6 rangs au moins après chaque exercice, puis toute la place libre de la page ; s'il n'y a pas la place, une page de Seyès suit l'exercice.
+Les marges sont dans la page (`.ppage`), avec `@page { margin: 0 }` : le navigateur n'a pas la place d'écrire son titre, son adresse et sa date. Case « espace Seyès » : carreaux de 8 mm, 6 rangs au moins après chaque exercice, puis toute la place libre de la page ; s'il n'y a pas la place, une page de Seyès suit l'exercice. Avec le Seyès, « dans ton cahier » et « sur ton cahier » sont retirés des consignes imprimées (`sansCahier`).
 La feuille fait 210 mm de large (Safari agrandit les pages plus étroites) et moins de 277 mm de haut (marge de sécurité contre les feuilles blanches). Les documents côte à côte ont la même hauteur et grandissent quand la page a de la place.
 
 ## Tests

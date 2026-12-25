@@ -121,6 +121,16 @@ with sync_playwright() as pw:
     pages = pdf('long.pdf'); t(all(any(f'Question {k} ' in x for x in pages) for k in range(1, 15)), 'exercice long : rien ne manque')
     # ── Tout verrouiller, puis le lien dans un navigateur neuf (à l'école)
     p.click('#fermer'); t(p.locator('#papier').inner_html() == '' and p.locator('#cadres iframe').count() == 0, 'verrouiller efface les contenus'); c.close()
+    # ── Matin et après-midi
+    c, p = neuf(b, 1366, 768); p.goto(DMC + '/#a=e:histoire.00.01;l:histoire.03'); pret(p); M, A = '[data-demi=matin]', '[data-demi=aprem]'
+    t(p.locator(f'{M} .items li').count() == 0 and p.locator(f'{A} .items li').count() == 2 and p.locator('#projeter').is_disabled() and p.locator('#projeter-a').is_enabled(), 'lien de l’après-midi seul')
+    p.click('#lien'); t(p.input_value('#lienvu') == DMC + '/#a=e:histoire.00.01;l:histoire.03', 'le lien ne contient que l’après-midi')
+    p.click(f'{M} [data-sec=l] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="02"]'); t(p.locator(f'{M} .items li').count() == 1 and p.locator(f'{A} .items li').count() == 2, 'ajout le matin : l’après-midi ne bouge pas')
+    p.click('#lien'); deux = p.input_value('#lienvu'); t(deux == DMC + '/#m=l:histoire.02&a=e:histoire.00.01;l:histoire.03', f'le lien contient les deux {deux}')
+    p.click('#pdf-a'); ouvrir(p); expect(p.locator('#toast')).to_contain_text('fenêtre d’impression', timeout=20000); t(p.locator('#papier .pex').count() == 1, 'PDF de l’après-midi')
+    p.click('#projeter-a'); p.wait_for_selector('.cahier'); t(p.locator('.somm button').count() == 2, 'projection de l’après-midi'); p.click('#pqu')
+    p.click('#projeter'); p.wait_for_selector('.s-apprendre'); t(p.locator('.somm button').count() == 1, 'projection du matin'); p.click('#pqu')
+    p.click('#vider'); t(p.locator(f'{A} .items li').count() == 2 and p.locator(f'{M} .items li').count() == 0, 'vider le matin garde l’après-midi'); p.click('#toast button'); t(p.locator(f'{M} .items li').count() == 1, 'annuler'); p.screenshot(path=CAP / 'jour.png', full_page=True); c.close()
     c, p = neuf(b, 1366, 768); p.goto(lien); pret(p); t(p.locator('.items li').count() == 8 and p.locator('[data-sec=e] .no').all_inner_texts() == ['00', '13', '01'], 'le lien recharge le menu'); t('#' not in p.url, 'adresse nettoyée')
     p.click('#projeter'); ouvrir(p, mdp='faux-mot-de-passe'); expect(p.locator('#serrure .cmsg')).to_contain_text('incorrect', timeout=20000); p.click('#serrure [data-s]'); p.wait_for_selector('.cahier'); t(True, 'cahier projeté sans mot de passe')
     p.keyboard.press('ArrowRight'); p.wait_for_selector('.mex .cle'); ouvrir(p, '.mex'); p.wait_for_selector('.mvue .q', timeout=20000); t(True, 'mot de passe demandé sur l’écran, puis exercice affiché'); p.click('#pap'); p.click('#pap'); p.click('#pap'); p.wait_for_selector('.quest .cons'); t(True, 'une seule fois par séance'); p.click('#pqu')

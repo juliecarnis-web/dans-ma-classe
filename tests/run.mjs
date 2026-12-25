@@ -1,6 +1,6 @@
 // npm test : règles du menu et du lien, confidentialité du code, cohérence des fichiers.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { MAX, vide, nettoyer, coder, decoder, protegees, ecrans, estVide, ecrireReglages, lireReglages } from '../public/js/menu.js';
+import { MAX, vide, nettoyer, coder, decoder, protegees, ecrans, estVide, ecrireReglages, lireReglages, coderJour, decoderJour, nettoyerJour, jourVide } from '../public/js/menu.js';
 import { ADRESSES } from '../public/js/adresses.js';
 import { APPLIS } from '../public/js/catalogue.js';
 import { couper, lignes, dateFr } from '../public/js/seyes.js';
@@ -29,6 +29,12 @@ const r = ecrireReglages({ p: { classCfg: { mode: 'qcm', levels: [1, 3], count: 
 t(avec.x[0].r === r && eq(decoder(coder(avec), IDS), avec) && /^[A-Za-z0-9_.,:;-]+$/.test(coder(avec)) && lireReglages(r).prefs.classCfg.count === 8, 'réglages de « En classe » : menu → lien → menu');
 for (const m of [{ p: { classCfg: { mode: '<img src=x onerror=1>' } } }, { p: { a: '"' } }, { p: {}, a: '#prof' }, { p: { constructor$: 1 } }]) t(!nettoyer({ x: [{ a: 'emc', c: '01', t: 'c', r: ecrireReglages(m) }] }, IDS).x[0].r, 'réglages douteux ignorés');
 t(/@page \{ size: A4 portrait; margin: 0; \}/.test(readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8')), 'PDF : pas de place pour le titre, l’adresse et la date du navigateur');
+const seul = { ...jourVide(), aprem: plein }, deux = { matin: avec, aprem: plein };
+t(coderJour({ ...jourVide(), matin: plein }) === `m=${coder(plein)}` && coderJour(seul) === `a=${coder(plein)}`, 'lien : matin seul, ou après-midi seul');
+t(eq(decoderJour(coderJour(deux), IDS), deux) && eq(decoderJour(coderJour(seul), IDS), seul), 'lien : matin et après-midi retrouvés, chacun à sa place');
+t(eq(nettoyerJour(plein, IDS), { matin: plein, aprem: vide() }) && eq(nettoyerJour(deux, IDS), deux) && eq(nettoyerJour(null, IDS), jourVide()), 'ancien menu enregistré : devient celui du matin');
+const papier = readFileSync(new URL('../public/js/papier.js', import.meta.url), 'utf8'), sans = new Function(`${papier.match(/export const (sansCahier = [\s\S]*?, ''\);)/)[1].replace(/^/, 'const ')} return sansCahier;`)();
+for (const [x, y] of [['Puis réponds dans ton cahier.', 'Puis réponds.'], ['Réponds dans ton cahier, en établissant', 'Réponds, en établissant'], ['Question à rédiger dans ton cahier : raconte', 'Question à rédiger : raconte'], ['Dans ton cahier, rédige un texte.', 'Rédige un texte.'], ['Texte des cahiers de doléances', 'Texte des cahiers de doléances'], ['Trace sur les carreaux de ton cahier.', 'Trace sur les carreaux de ton cahier.']]) t(sans(x) === y, `Seyès : « ${x} »`);
 const src = Object.fromEntries(readdirSync(new URL('../public/js/', import.meta.url)).map((f) => [f, readFileSync(new URL(`../public/js/${f}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '')]));
 const tout = Object.values(src).join('\n');
 t(!/postMessage\([^;]*['"]\*['"]/.test(tout), 'aucun postMessage vers *');

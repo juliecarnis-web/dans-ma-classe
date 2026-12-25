@@ -42,6 +42,14 @@ function suite(x, max) {
   }
   return s;
 }
+/** L'élève écrit sur la feuille : « dans ton cahier » n'a plus de sens. « Les carreaux de ton cahier » ou « ton cahier de… » restent. */
+export const sansCahier = (t) => t.replace(/(^|[.!?:»]\s+)(?:Dans|Sur) (?:ton|votre) cahier(?!\s+(?:de|du|d’|d'))\s*,?\s*(\p{L})/gu, (m, a, l) => a + l.toUpperCase())
+  .replace(/\s+(?:dans|sur) (?:ton|votre) cahier(?!\s+(?:de|du|d’|d'))(?![\p{L}\p{N}])/giu, '');
+function oterCahier(x) {
+  for (const r of [x, ...[...x.querySelectorAll('.fiche')].map((h) => h.shadowRoot)]) {
+    const w = document.createTreeWalker(r, 4); while (w.nextNode()) { const n = w.currentNode; if (/cahier/i.test(n.data) && !n.parentElement?.closest('figcaption, style, svg')) { const t = sansCahier(n.data); if (t !== n.data) n.data = t; } }
+  }
+}
 /** evals : [{ ex, matiere, chapitre }]. seyes : un espace pour écrire après chaque exercice. Renvoie les numéros des évaluations plus longues qu'une page. */
 export async function preparer(zone, evals, { seyes = false } = {}) {
   const titre = ({ ex, matiere, chapitre }, k) => `<h2><span class="pno">${esc(ex.n)}</span> ${esc(matiere)} – Évaluation ${k + 1} : ${esc(chapitre)}</h2>`;
@@ -49,6 +57,7 @@ export async function preparer(zone, evals, { seyes = false } = {}) {
     ${evals.map((e, k) => `<article class="pex" data-k="${k + 1}">${titre(e, k)}${e.ex.fiche ? '<div class="fiche"></div>' : `<p class="pcons">${propre(e.ex.consigne)}</p><div class="pdocs n${Math.min(3, e.ex.docs.length)}">${docsHtml(e.ex)}</div>${questionsHtml(e.ex)}${aideHtml(e.ex)}`}</article>`).join('')}</div>`;
   // Fiches dessinées par les applis : agrandies pour que le texte atteigne 14 pt (sauf figures en taille réelle).
   zone.querySelectorAll('.pex').forEach((x, k) => { const f = x.querySelector('.fiche'); if (f) { const { fiche } = evals[k].ex; x.fz = poser(f, fiche); x.zmax = evals[k].reelle ? 1 : Math.max(1, 14 * 96 / 72 / corps(x.fz)); grossir(x.fz, x.zmax); } });
+  if (seyes) zone.querySelectorAll('.pex').forEach(oterCahier);
   await Promise.all([imagesPretes(zone), ...arrDocs(zone), document.fonts.ready]);
   zone.querySelectorAll('.pdocs').forEach(ranger);
   const feuille = zone.querySelector('.feuille'), entete = zone.querySelector('.ptete'), arts = [...zone.querySelectorAll('.pex')];

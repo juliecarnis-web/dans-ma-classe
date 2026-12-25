@@ -1,6 +1,6 @@
 // Dans ma classe ! — composer le menu du jour, le projeter, l'imprimer, le partager.
 import { MATIERES, APPLIS, appliDe } from './catalogue.js';
-import { MAX, vide, nettoyer, coder, decoder, estVide, protegees, ecrireReglages, lireReglages } from './menu.js';
+import { MAX, vide, MOMENTS, nettoyerJour, coderJour, decoderJour, estVide, protegees, ecrireReglages, lireReglages } from './menu.js';
 import { Cadre, actualiser, estOuvert, exercicesDe, exercice, deverrouiller, verrouillerTout } from './pont.js';
 import { chapitresOk, reglagesOk, esc } from './valide.js';
 import { projeter } from './projection.js';
@@ -13,7 +13,8 @@ const app = $('#app'), IDS = APPLIS.map((a) => a.id);
 // ───── Mémoire du navigateur : le menu (identifiants) et la liste publique des chapitres. Jamais d'exercice ni de mot de passe.
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(`dans-ma-classe:${k}`)) ?? d; } catch { return d; } };
 const ecrire = (k, v) => { try { localStorage.setItem(`dans-ma-classe:${k}`, JSON.stringify(v)); } catch { /* navigation privée */ } };
-let menu = nettoyer(lire('menu', vide()), IDS);
+let jour = nettoyerJour(lire('menu', null), IDS);
+let menu = jour.matin; // la demi-journée en cours de réglage
 for (const a of APPLIS) { const c = lire(`chap:${a.id}`, null); if (chapitresOk(c?.chapitres)) Object.assign(a, { chapitres: c.chapitres, pont: c.pont === true, protege: c.protege === true, projection: c.projection === true, reelle: c.reelle === true, reglable: c.reglable === true }); }
 
 const SECTIONS = {
@@ -24,24 +25,29 @@ const SECTIONS = {
 };
 const chapitre = (i) => appliDe(i.a).chapitres?.find(([id]) => id === i.c)?.[1] ?? `chapitre ${i.c}`;
 const titre = (i) => `${appliDe(i.a).nom} · ${chapitre(i)}${i.n ? ` · n° ${i.n}` : ''}`;
-const change = () => { ecrire('menu', menu); dessiner(); };
+const DEMIS = { matin: { nom: 'Matin', du: 'du matin', ico: '☀️', x: '' }, aprem: { nom: 'Après-midi', du: 'de l’après-midi', ico: '🌤️', x: '-a' } }; // x : fin des identifiants de la page
+const change = () => { ecrire('menu', jour); dessiner(); };
 let tt = 0;
 function annonce(t) { const z = $('#toast'); z.textContent = t; z.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => z.classList.remove('on'), 5000); }
 
 // ───── Page de composition
 app.innerHTML = `<header class="tete"><img src="assets/logo.png" alt="" width="168" height="168"><div><h1>Dans ma classe !</h1><p>Je compose le menu du jour, je le projette, j’imprime les évaluations.</p></div></header>
-  <div class="page"><div class="cols" id="cols">${Object.entries(SECTIONS).map(([s, d], k) => `<section class="bloc" data-sec="${s}" aria-labelledby="h-${s}"><h2 id="h-${s}"><span class="num" aria-hidden="true">${k + 1}</span> ${d.titre}</h2><p class="note">${d.aide}</p><ol class="items"></ol><button type="button" class="btn clair ajout">+ ${d.bouton}</button></section>`).join('')}</div>
-  <aside class="lance" aria-label="Lancer le menu"><h2>Menu du jour</h2><p id="resume"></p>
-    <button type="button" class="btn grand" id="projeter">▶ Projeter au tableau</button>
-    <button type="button" class="btn clair" id="pdf">🖨 PDF des évaluations</button><label class="case"><input type="checkbox" id="lignes"> Ajouter un espace Seyès pour écrire après chaque exercice</label>
-    <button type="button" class="btn clair" id="lien">🔗 Copier le lien</button><input class="champ" id="lienvu" readonly hidden aria-label="Lien du menu">
-    <div id="cles"></div><button type="button" class="lien" id="vider">Vider le menu</button></aside></div>
+  <div class="commun"><button type="button" class="btn" id="lien">🔗 Copier le lien</button><span class="note" id="quoilien"></span><div id="cles"></div><input class="champ" id="lienvu" readonly hidden aria-label="Lien des menus"></div>
+  ${Object.entries(DEMIS).map(([d, { nom, du, ico, x }]) => `<section class="demi" data-demi="${d}" aria-labelledby="h-${d}"><h2 id="h-${d}"><span aria-hidden="true">${ico}</span> ${nom}</h2>
+  <div class="page"><div class="cols">${Object.entries(SECTIONS).map(([s, t], k) => `<section class="bloc" data-sec="${s}" aria-labelledby="h-${s}${x}"><h3 id="h-${s}${x}"><span class="num" aria-hidden="true">${k + 1}</span> ${t.titre}</h3><p class="note">${t.aide}</p><ol class="items"></ol><button type="button" class="btn clair ajout">+ ${t.bouton}</button></section>`).join('')}</div>
+  <aside class="lance" aria-label="Lancer le menu ${du}"><h3>Menu ${du}</h3><p id="resume${x}"></p>
+    <button type="button" class="btn grand" id="projeter${x}">▶ Projeter au tableau</button>
+    <button type="button" class="btn clair" id="pdf${x}">🖨 PDF des évaluations</button><label class="case"><input type="checkbox" id="lignes${x}"> Ajouter un espace Seyès pour écrire après chaque exercice</label>
+    <button type="button" class="lien" id="vider${x}">Vider le menu ${du}</button></aside></div></section>`).join('')}
   <footer class="pied">Le lien ne contient que des numéros : ni exercice, ni mot de passe.</footer>
   <dialog id="choix" aria-labelledby="choixt"></dialog><dialog id="serrure" aria-labelledby="serrt"></dialog><dialog id="reglage" aria-labelledby="regt"></dialog>`;
 
-function dessiner() {
+const choisirDemi = (d) => { menu = jour[d]; };
+function dessiner() { Object.keys(DEMIS).forEach(dessinerDemi); dessinerCommun(); }
+function dessinerDemi(d) {
+  const menu = jour[d], { x: fin } = DEMIS[d], D = $(`[data-demi="${d}"]`), ici = () => { choisirDemi(d); };
   for (const s of Object.keys(SECTIONS)) {
-    const z = $(`[data-sec="${s}"]`), l = menu[s];
+    const z = $(`[data-sec="${s}"]`, D), l = menu[s];
     $('.items', z).innerHTML = l.map((i, k) => {
       const a = appliDe(i.a), perdu = (a.etat === 'pret' && !a.chapitres.some(([id]) => id === i.c)) || (i.n && estOuvert(i.a) && !exercicesDe(i.a).some((e) => e.n === i.n));
       return `<li style="--c:${a.couleur}"><img src="${a.logo}" alt=""><span class="quoi"><b>${esc(a.nom)}${i.n ? ` <span class="no">${esc(i.n)}</span>` : ''}</b><small>${esc(chapitre(i))}${s === 'x' ? ` · ${i.t === 'c' ? 'En classe' : 'Espace enseignant'}` : ''}</small>${i.r ? `<small class="regl">${esc(lireReglages(i.r)?.resume || 'Réglages choisis')}</small>` : ''}${perdu ? '<small class="perdu">Introuvable dans l’appli : à remplacer.</small>' : ''}</span>
@@ -49,13 +55,18 @@ function dessiner() {
     }).join('');
     const b = $('.ajout', z); b.hidden = l.length >= MAX[s] && MAX[s] > 1; b.textContent = MAX[s] === 1 && l.length ? 'Changer' : `+ ${SECTIONS[s].bouton}`;
     $$('[data-m]', z).forEach((x) => { x.onclick = () => { const k = Number(x.dataset.k), v = k + Number(x.dataset.m); [l[k], l[v]] = [l[v], l[k]]; change(); ($(`[data-m="${x.dataset.m}"][data-k="${v}"]:not(:disabled)`, z) ?? $('[data-m]:not(:disabled)', z))?.focus(); }; });
-    $$('[data-g]', z).forEach((x) => { x.onclick = () => { const i = l[Number(x.dataset.g)]; regler(i, (r) => { if (r) i.r = r; else delete i.r; change(); }); }; });
+    $$('[data-g]', z).forEach((x) => { x.onclick = () => { ici(); const i = l[Number(x.dataset.g)]; regler(i, (r) => { if (r) i.r = r; else delete i.r; change(); }); }; });
     $$('[data-x]', z).forEach((x) => { x.onclick = () => { l.splice(Number(x.dataset.x), 1); change(); b.focus(); }; });
   }
   const n = Object.values(menu).reduce((t, l) => t + l.length, 0);
-  $('#resume').textContent = n ? `${n} élément${n > 1 ? 's' : ''} : ${Object.keys(SECTIONS).filter((s) => menu[s].length).map((s) => `${menu[s].length} ${SECTIONS[s].titre.toLowerCase().replace(/s$/, menu[s].length > 1 ? 's' : '')}`).join(', ')}.` : 'Encore vide. Commencez par la partie 1, ou par celle que vous voulez.';
-  $('#projeter').disabled = $('#lien').disabled = $('#vider').hidden = !n; $('#pdf').disabled = !menu.e.length; $('#lienvu').hidden = true;
-  const p = protegees(menu), ouvertes = IDS.filter(estOuvert);
+  $(`#resume${fin}`).textContent = n ? `${n} élément${n > 1 ? 's' : ''} : ${Object.keys(SECTIONS).filter((s) => menu[s].length).map((s) => `${menu[s].length} ${SECTIONS[s].titre.toLowerCase().replace(/s$/, menu[s].length > 1 ? 's' : '')}`).join(', ')}.` : 'Encore vide. Commencez par la partie 1, ou par celle que vous voulez.';
+  $(`#projeter${fin}`).disabled = $(`#vider${fin}`).hidden = !n; $(`#pdf${fin}`).disabled = !menu.e.length;
+}
+function dessinerCommun() {
+  const pleins = Object.keys(DEMIS).filter((d) => !estVide(jour[d]));
+  $('#lien').disabled = !pleins.length; $('#lienvu').hidden = true;
+  $('#quoilien').textContent = pleins.length ? `Le lien contient : ${pleins.map((d) => DEMIS[d].nom.toLowerCase()).join(' et ')}.` : 'Composez au moins un menu : le lien emportera le matin, l’après-midi, ou les deux.';
+  const p = [...new Set(Object.values(jour).flatMap((m) => protegees(m)))], ouvertes = IDS.filter(estOuvert);
   $('#cles').innerHTML = `${p.length ? `<button type="button" class="btn clair" id="ouvrir">${p.every(estOuvert) ? '🔓 Applis déverrouillées' : `🔒 Déverrouiller (${p.filter((a) => !estOuvert(a)).length})`}</button>` : ''}${ouvertes.length ? '<button type="button" class="lien" id="fermer">Tout verrouiller</button>' : ''}`;
   if (p.length) $('#ouvrir').onclick = () => serrure(p);
   if (ouvertes.length) $('#fermer').onclick = () => { verrouillerTout(); $('#papier').innerHTML = ''; dessiner(); annonce('Espaces enseignants verrouillés.'); };
@@ -133,7 +144,7 @@ function choisir(s) {
     }).join('')}</div>`).join('');
     else if (!P.c) corps = `<ul class="chaps">${a.chapitres.map(([id, t]) => { const i = { a: a.id, c: id }; return `<li><button type="button" data-c="${esc(id)}" ${s === 'l' ? `aria-pressed="${pris(i)}"` : ''}><b>${esc(id)}</b> ${esc(t)}</button></li>`; }).join('')}</ul>`;
     else corps = `${s === 'x' ? `<button type="button" class="btn grand" data-t="c">${a.reglable ? 'En classe : choisir l’activité, les niveaux…' : `${pris({ a: a.id, c: P.c, t: 'c' }) ? '✓ ' : ''}En classe : le mode TNI sur cette notion`}</button>${a.reglable ? `<p class="note dejac">${menu.x.filter((x) => x.a === a.id && x.c === P.c && x.t === 'c').map((x) => `✓ ${esc(lireReglages(x.r ?? '')?.resume || 'Réglages habituels de l’appli')}`).join('<br>') || 'QCM, niveaux, type d’exercices, nombre d’écrans, durée : tous les réglages de l’appli.'}</p>` : '<p class="note">Pour choisir ici l’activité et les niveaux, installez la dernière version du module dans cette appli.</p>'}<h3>Espace enseignant</h3>` : ''}<div id="exos"></div>`;
-    d.innerHTML = `<div class="dtete"><h2 id="choixt">${SECTIONS[s].titre}</h2><button type="button" class="btn ${MAX[s] > 1 && menu[s].length ? '' : 'clair'}" data-f>${MAX[s] > 1 ? `Terminé (${menu[s].length}/${MAX[s]})` : 'Fermer'}</button></div>${fil}${corps}`;
+    d.innerHTML = `<div class="dtete"><h2 id="choixt">${SECTIONS[s].titre} · ${DEMIS[Object.keys(DEMIS).find((x) => jour[x] === menu)].nom.toLowerCase()}</h2><button type="button" class="btn ${MAX[s] > 1 && menu[s].length ? '' : 'clair'}" data-f>${MAX[s] > 1 ? `Terminé (${menu[s].length}/${MAX[s]})` : 'Fermer'}</button></div>${fil}${corps}`;
     $('[data-f]', d).onclick = () => d.close();
     $$('[data-r]', d).forEach((b) => { b.onclick = () => { const r = Number(b.dataset.r); if (r < 1) P.a = null; if (r < 2) P.c = null; paint(); }; });
     $$('[data-a]', d).forEach((b) => { b.onclick = () => { P.a = b.dataset.a; paint(); }; });
@@ -155,24 +166,27 @@ function choisir(s) {
   choisir.paint = () => d.open && !d.contains(document.activeElement?.closest?.('form')) && paint();
   paint(); d.showModal();
 }
-$$('.ajout').forEach((b) => { b.onclick = () => choisir(b.closest('[data-sec]').dataset.sec); });
+$$('.ajout').forEach((b) => { b.onclick = () => { choisirDemi(b.closest('[data-demi]').dataset.demi); choisir(b.closest('[data-sec]').dataset.sec); }; });
 
 // ───── Projeter, imprimer, partager
-$('#projeter').onclick = () => {
-  const go = () => projeter(menu, 0, { appliDe, titre, chapitre, formulaire, onFin: () => { dessiner(); $('#projeter').focus(); } });
+for (const [d, { nom, x: fin }] of Object.entries(DEMIS)) {
+$(`#projeter${fin}`).onclick = () => {
+  const menu = jour[d];
+  const go = () => projeter(menu, 0, { appliDe, titre, chapitre, formulaire, onFin: () => { dessiner(); $(`#projeter${fin}`).focus(); } });
   const p = protegees(menu, 'mx');
   if (p.every(estOuvert)) go(); else serrure(p, { suite: go, sinon: 'Projeter quand même (les écrans verrouillés demanderont le mot de passe)' });
 };
-$('#pdf').onclick = () => {
+$(`#pdf${fin}`).onclick = () => {
+  const menu = jour[d];
   const p = protegees(menu, 'e');
   const go = async () => {
-    const b = $('#pdf'), z = $('#papier'); b.disabled = true; annonce('Préparation du PDF…');
+    const b = $(`#pdf${fin}`), z = $('#papier'); b.disabled = true; annonce('Préparation du PDF…');
     try {
       const evals = await Promise.all(menu.e.map(async (i) => ({ ex: await exercice(i.a, i.n), matiere: appliDe(i.a).nom, chapitre: chapitre(i), reelle: appliDe(i.a).reelle })));
       z.hidden = false;
-      const longs = await preparer(z, evals, { seyes: $('#lignes').checked });
+      const longs = await preparer(z, evals, { seyes: $(`#lignes${fin}`).checked });
       z.hidden = true; // invisible à l'écran ; la feuille de style d'impression la montre
-      const av = document.title; document.title = `Évaluations ${new Date().toLocaleDateString('fr-FR').replaceAll('/', '-')}`;
+      const av = document.title; document.title = `Évaluations ${nom.toLowerCase()} ${new Date().toLocaleDateString('fr-FR').replaceAll('/', '-')}`;
       const imp = () => imprimer().then((ok) => { document.title = av; annonce(ok ? `Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ».${evals.some((e) => e.reelle) ? ' Pour mesurer les figures de géométrie, imprimez à 100 %.' : ''}` : 'L’impression est bloquée ici (aperçu de claude.ai). Elle marche sur votre site.'); });
       if (longs.length) avertir(longs, imp, () => { document.title = av; }); else await imp();
     } catch (e) { annonce(e.message === 'introuvable' ? 'Un exercice n’existe plus dans son appli : remplacez-le.' : 'Le PDF n’a pas pu être préparé. Vérifiez la connexion, puis réessayez.'); }
@@ -180,6 +194,8 @@ $('#pdf').onclick = () => {
   };
   if (p.every(estOuvert)) go(); else serrure(p, { suite: go });
 };
+$(`#vider${fin}`).onclick = () => { const av = jour[d]; jour[d] = vide(); change(); const z = $('#toast'); annonce(''); z.innerHTML = 'Menu vidé. <button type="button">Annuler</button>'; $('button', z).onclick = () => { jour[d] = av; change(); z.classList.remove('on'); }; };
+}
 function avertir(longs, oui, non) {
   const d = $('#serrure'), s = longs.length > 1;
   d.innerHTML = `<h2 id="serrt">Exercice${s ? 's' : ''} plus long${s ? 's' : ''} qu’une page</h2><p>Évaluation${s ? 's' : ''} ${longs.join(', ')} : même avec de petits documents, ${s ? 'ces exercices ne tiennent' : 'cet exercice ne tient'} pas sur une page A4. ${s ? 'Ils seront coupés' : 'Il sera coupé'} entre deux questions.</p><div class="actions"><button type="button" class="btn" data-o>Imprimer quand même</button><button type="button" class="btn clair" data-f>Annuler</button></div>`;
@@ -187,17 +203,16 @@ function avertir(longs, oui, non) {
   d.showModal();
 }
 $('#lien').onclick = async () => {
-  const l = `${location.origin}${location.pathname}#m=${coder(menu)}`, v = $('#lienvu'); v.value = l; v.hidden = false;
-  try { await navigator.clipboard.writeText(l); annonce('Lien copié ! Ouvrez-le en classe : le menu sera prêt.'); } catch { v.select(); annonce('Copiez le lien affiché.'); }
+  const l = `${location.origin}${location.pathname}#${coderJour(jour)}`, v = $('#lienvu'); v.value = l; v.hidden = false;
+  try { await navigator.clipboard.writeText(l); annonce('Lien copié ! Ouvrez-le en classe : tout sera prêt.'); } catch { v.select(); annonce('Copiez le lien affiché.'); }
 };
-$('#vider').onclick = () => { const av = menu; menu = vide(); change(); const z = $('#toast'); annonce(''); z.innerHTML = 'Menu vidé. <button type="button">Annuler</button>'; $('button', z).onclick = () => { menu = av; change(); z.classList.remove('on'); }; };
-
 function depuisLien() {
-  if (!location.hash.startsWith('#m=')) return;
-  let t = location.hash.slice(3); try { t = decodeURIComponent(t); } catch { /* lien abîmé */ }
-  const m = decoder(t, IDS); history.replaceState(null, '', location.pathname + location.search);
-  if (estVide(m)) { annonce('Ce lien ne contient pas de menu lisible.'); return; }
-  menu = m; change(); annonce('Menu chargé depuis le lien.');
+  if (!/^#[ma]=/.test(location.hash)) return;
+  let t = location.hash.slice(1); try { t = decodeURIComponent(t); } catch { /* lien abîmé */ }
+  const j = decoderJour(t, IDS); history.replaceState(null, '', location.pathname + location.search);
+  const pleins = Object.keys(MOMENTS).filter((d) => !estVide(j[d]));
+  if (!pleins.length) { annonce('Ce lien ne contient pas de menu lisible.'); return; }
+  jour = j; menu = jour.matin; change(); annonce(`Menu chargé depuis le lien : ${pleins.map((d) => DEMIS[d].nom.toLowerCase()).join(' et ')}.`);
 }
 window.addEventListener('hashchange', depuisLien);
 dessiner(); depuisLien();

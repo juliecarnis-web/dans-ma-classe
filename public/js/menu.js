@@ -36,6 +36,18 @@ export function decoder(txt, connues) {
   }
   return nettoyer(brut, connues);
 }
+/** La journée : un menu le matin, un l'après-midi, avec exactement les mêmes possibilités. */
+export const MOMENTS = { matin: 'm', aprem: 'a' }; // lettre dans le lien : #m=… (matin), #a=… (après-midi), ou les deux : #m=…&a=…
+export const jourVide = () => ({ matin: vide(), aprem: vide() });
+/** Un ancien enregistrement (un seul menu) devient celui du matin. */
+export const nettoyerJour = (b, connues) => (b?.matin || b?.aprem ? { matin: nettoyer(b.matin, connues), aprem: nettoyer(b.aprem, connues) } : { matin: nettoyer(b, connues), aprem: vide() });
+/** Seulement les demi-journées remplies. */
+export const coderJour = (jour) => Object.entries(MOMENTS).filter(([d]) => !estVide(jour[d])).map(([d, l]) => `${l}=${coder(jour[d])}`).join('&');
+export function decoderJour(txt, connues) {
+  const jour = jourVide();
+  for (const part of String(txt).slice(0, 180000).split('&')) for (const [d, l] of Object.entries(MOMENTS)) if (part.startsWith(`${l}=`)) jour[d] = decoder(part.slice(2), connues);
+  return jour;
+}
 export const estVide = (menu) => !Object.values(menu).some((l) => l.length);
 /** Applis du menu dont l'espace enseignant est nécessaire (dans l'ordre du menu). sections : « exl »… pour n'en regarder que certaines. */
 export const protegees = (menu, sections = 'emx') => [...new Set([...sections].flatMap((s) => menu[s].filter((i) => avecEx(s, i)).map((i) => i.a)))];
