@@ -79,10 +79,10 @@ async function catalogue(a) {
   try {
     const r = await c.demander('bonjour', {}, a.pont ? 20000 : 9000);
     if (!r.ok || !chapitresOk(r.chapitres)) throw new Error('forme');
-    a.chapitres = copie(r.chapitres); a.pont = true; a.protege = r.protege === true; a.projection = r.projection === true; a.reelle = r.reelle === true; a.etat = 'pret';
+    a.chapitres = copie(r.chapitres); a.pont = true; a.protege = r.protege === true; a.projection = r.projection === true; a.reelle = r.reelle === true; a.reglable = r.reglable === true; a.etat = 'pret';
   } catch {
     if (a.pont && a.chapitres) { a.etat = 'pret'; return; } // déjà connue : elle est seulement lente ou hors ligne aujourd'hui
-    try { a.chapitres = copie(await parAccueil(a)); a.pont = false; a.protege = false; a.etat = 'pret'; } catch { a.etat = a.chapitres ? 'pret' : 'muet'; }
+    try { a.chapitres = copie(await parAccueil(a)); a.pont = false; a.protege = false; a.reglable = false; a.etat = 'pret'; } catch { a.etat = a.chapitres ? 'pret' : 'muet'; }
   } finally { c.fermer(); }
 }
 

@@ -1,6 +1,6 @@
 // Projection au TNI : un écran par élément du menu, sans défilement.
 import { esc, propre } from './valide.js';
-import { ecrans } from './menu.js';
+import { ecrans, lireReglages } from './menu.js';
 import { Cadre, estOuvert, exercice, montrer, ranger } from './pont.js';
 import { poser, grossir, corps, questions as unites } from './fiche.js';
 import { docsHtml, questionsHtml, aideHtml, nbQuestions, imagesPretes } from './rendu.js';
@@ -25,6 +25,7 @@ export function projeter(menu, depart, ctx) {
       <span class="pou"><b id="pno"></b> <span id="pti"></span></span>
       <button class="btn" id="pap" aria-label="Écran suivant" title="Écran suivant (→)">›</button>
       <span class="ptaille" id="pta" hidden><button class="btn clair" data-z="-1" aria-label="Texte plus petit" title="Texte plus petit">A−</button><button class="btn clair" data-z="1" aria-label="Texte plus grand" title="Texte plus grand">A+</button></span>
+      <button class="btn clair" id="prg" title="Activité, niveaux, durée…" hidden>⚙ <span>Réglages</span></button>
       <button class="btn clair" id="pso" title="Sommaire (S)">☰ <span>Sommaire</span></button>
       <button class="btn clair" id="pfs" title="Plein écran (F)" aria-label="Plein écran">⛶</button>
       <button class="btn clair" id="pqu" title="Revenir au menu (Échap)">✕ <span>Menu</span></button></footer>
@@ -226,7 +227,7 @@ export function projeter(menu, depart, ctx) {
 
   // La leçon est affichée agrandie : l'appli se croit sur un écran plus petit, et ses textes se lisent de loin.
   // « En classe » ajuste déjà ses textes à l'écran : l'agrandir les ferait rapetisser. A− / A+ règlent les deux.
-  const LARGEUR = { apprendre: 1120, classe: 1e4, prof: 1e4 }, reglage = { apprendre: 0, classe: 0, prof: 0 };
+  const LARGEUR = { apprendre: 960, classe: 1e4, prof: 1e4 }, reglage = { apprendre: 0, classe: 0, prof: 0 };
   function cadrer(f, mode, W, H) {
     const z = W < 700 ? 1 : Math.max(0.6, Math.min(3, Math.max(1, Math.min(W / LARGEUR[mode], H / 560)) * 1.12 ** reglage[mode]));
     f.style.cssText = `width:${W / z}px;height:${H / z}px;transform:scale(${z});transform-origin:0 0`;
@@ -252,10 +253,12 @@ export function projeter(menu, depart, ctx) {
     const c = new Cadre(a, { zone: s, titre: nomDe({ type: mode, i: it }), onFini: fini, onPlein: plein });
     agrandie(s, mode);
     (async () => {
-      try { await c.demander('bonjour', {}, 8000); const r = await c.demander('ouvrir', { mode, chapitre: it.c }); $('.charge', s)?.remove(); if (!r.ok && r.raison === 'introuvable') throw new Error('introuvable'); }
+      try { await c.demander('bonjour', {}, 8000); const reglages = mode === 'classe' && it.r ? lireReglages(it.r) : null; const r = await c.demander('ouvrir', { mode, chapitre: it.c, ...(reglages ? { reglages: { prefs: reglages.prefs, adresse: reglages.adresse } } : {}) }); $('.charge', s)?.remove(); if (!r.ok && r.raison === 'introuvable') throw new Error('introuvable'); }
       catch (e) { if (s.isConnected && c.f.isConnected) { c.fermer(); erreur(s, new Error(e.message === 'introuvable' ? 'notion' : 'muet'), () => { s.innerHTML = ''; vue = ecransVus[i] = appli(s, it, mode); }); } }
     })();
-    return { ajuste: () => agrandie(s, mode), quitte: () => c.fermer() };
+    // ⚙ pendant la projection : l'écran de réglages de l'appli, avec son bouton « Lancer ». Le menu n'est pas modifié.
+    const regler = mode === 'classe' && a.reglable ? () => { $('.fini', s)?.remove(); const r = it.r ? lireReglages(it.r) : null; c.demander('regler', { chapitre: it.c, direct: true, ...(r ? { reglages: { prefs: r.prefs, adresse: r.adresse } } : {}) }).catch(() => {}); } : null;
+    return { ajuste: () => agrandie(s, mode), quitte: () => c.fermer(), regler };
   }
   RAISONS.notion = 'Ce chapitre n’existe plus dans l’appli.';
 
@@ -275,6 +278,7 @@ export function projeter(menu, depart, ctx) {
       s = document.createElement('div'); s.className = `scene s-${e.type}`; s.dataset.s = i; scenes.append(s);
       vue = ecransVus[i] = e.type === 'cahier' ? cahier(s) : e.type === 'modelage' ? modelage(s, e.i, etats[i]) : e.type === 'prof' ? prof(s, e.i, etats[i]) : appli(s, e.i, e.type);
     }
+    $('#prg', z).hidden = !vue.regler;
     $('#pbarre', z).focus({ preventScroll: true });
   }
 
@@ -310,7 +314,7 @@ export function projeter(menu, depart, ctx) {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     ctx.onFin?.();
   }
-  $('#pav', z).onclick = () => aller(i - 1); $('#pap', z).onclick = () => aller(i + 1); $('#pso', z).onclick = sommaire; $('#pfs', z).onclick = plein; $('#pqu', z).onclick = quitter; $('#somf', z).onclick = () => somm.close();
+  $('#pav', z).onclick = () => aller(i - 1); $('#pap', z).onclick = () => aller(i + 1); $('#pso', z).onclick = sommaire; $('#prg', z).onclick = () => vue?.regler?.(); $('#pfs', z).onclick = plein; $('#pqu', z).onclick = quitter; $('#somf', z).onclick = () => somm.close();
   $$('[data-z]', z).forEach((b) => { b.onclick = () => { const m = liste[i].type; reglage[m] = Math.max(-6, Math.min(6, reglage[m] + Number(b.dataset.z))); vue?.ajuste?.(); }; });
   $$('.somm button', z).forEach((b) => { b.onclick = () => { somm.close(); aller(Number(b.dataset.k)); }; });
   document.addEventListener('keydown', touche); document.addEventListener('fullscreenchange', ecranChange); window.addEventListener('resize', taille);

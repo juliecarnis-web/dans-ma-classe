@@ -22,8 +22,14 @@ Les applis n'obéissent qu'à `https://dans-ma-classe.vercel.app`. Si le site ch
 ← → écran · S sommaire · F plein écran · Échap menu · Espace question suivante · A toutes · C correction · Z agrandir.
 Après un clic dans une appli (Leçon, En classe), c'est elle qui reçoit le clavier : utiliser les boutons ‹ › du bas.
 
+## « En classe » : les réglages
+Le bouton « En classe : choisir l'activité, les niveaux… » ouvre l'écran de réglages de l'appli elle-même. Les choix (activité, niveaux, durée, nombre d'écrans…) sont gardés dans le menu et dans le lien, jamais de contenu. ⚙ dans la liste les modifie ; ⚙ Réglages pendant la projection change la séance sans toucher au menu.
+
+## PDF des évaluations
+Les marges sont dans la page (`.ppage`), avec `@page { margin: 0 }` : le navigateur n'a pas la place d'écrire son titre, son adresse et sa date. Case « espace Seyès » : carreaux de 8 mm, 6 rangs au moins après chaque exercice, puis toute la place libre de la page ; s'il n'y a pas la place, une page de Seyès suit l'exercice.
+
 ## Tests
-`npm test` (règles et sécurité), puis `HISTOIRE=../histoire-cm2 MDP='…' python3 tests/e2e.py` (navigateur, Playwright). `HISTOIRE=… APPLIS=… python3 tests/treize.py` parcourt les 13 applis. Les tests du navigateur attendent les exercices de test, pas ceux du manuel.
+`npm test` (règles et sécurité), puis `HISTOIRE=../histoire-cm2 MDP='…' python3 tests/e2e.py` (navigateur, Playwright). `HISTOIRE=… APPLIS=… python3 tests/treize.py` parcourt les 13 applis, `tests/reglages.py` leurs réglages « En classe ». Les tests du navigateur attendent les exercices de test, pas ceux du manuel.
 
 ## Déploiement
 GitHub → Vercel : aucune compilation, dossier de sortie `public` (déjà dans `vercel.json`).

@@ -36,7 +36,7 @@ with sync_playwright() as pw:
     p.click('[data-sec=e] [data-m="-1"][data-k="1"]'); t(p.locator('[data-sec=e] .no').all_inner_texts() == ['00', '13', '01'], 'ordre des évaluations modifiable')
     p.click('[data-sec=m] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="01"]'); p.click('#exos [data-n="14"]')
     p.click('[data-sec=l] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="03"]')
-    p.click('[data-sec=x] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="02"]'); p.click('#choix [data-t=c]'); p.click('#exos [data-n="25"]'); p.click('#choix [data-r="1"]'); p.click('#choix [data-c="00"]'); p.click('#exos [data-n="02"]'); p.click('#choix [data-f]')
+    p.click('[data-sec=x] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="02"]'); p.click('#choix [data-t=c]'); p.wait_for_selector('#reglage [data-o]:not([disabled])', timeout=30000); p.click('#reglage [data-o]'); p.wait_for_selector('#reglage', state='hidden'); p.click('#exos [data-n="25"]'); p.click('#choix [data-r="1"]'); p.click('#choix [data-c="00"]'); p.click('#exos [data-n="02"]'); p.click('#choix [data-f]')
     p.screenshot(path=CAP / 'menu.png', full_page=True)
     # ── Rien de secret dans le navigateur
     sto = p.evaluate("JSON.stringify([{...localStorage}, {...sessionStorage}, location.href, document.cookie])")
@@ -58,9 +58,13 @@ with sync_playwright() as pw:
     t(all(x not in tout for x in ['La prise de la Bastille.', 'En 1792.', 'Le document 2.', '14 juillet 1789.']), 'PDF sans correction')
     for a, z in [('Quelle scène', 'Imagine les bruits'), ('En quelle année', 'Combien d’années'), ('Quel document est un texte', 'Regarde d’abord')]: t(any(a in x and z in x for x in pages), f'exercice entier sur une page : {a}')
     t(p.evaluate("Math.min(...[...document.querySelectorAll('#papier .q, #papier .pcons')].map(e => parseFloat(getComputedStyle(e).fontSize)))") >= 18.6, 'texte du PDF : 14 pt au moins')
+    t(all('vercel' not in x and not re.search(r'\d sur \d', x) for x in pages), 'ni adresse, ni numéro de page du navigateur')
+    p.evaluate("document.querySelector('#toast').textContent = ''"); p.check('#lignes'); p.click('#pdf'); expect(p.locator('#toast')).to_contain_text('fenêtre d’impression', timeout=20000); sp = pdf('seyes.pdf')
+    S = p.evaluate("(() => { const z = document.querySelector('#papier'); z.hidden = false; const mm = 96 / 25.4, r = [...document.querySelectorAll('.ppage')].map(s => [s.getBoundingClientRect().height / mm, s.querySelectorAll('.pex').length, s.querySelectorAll('.pseyes').length, ...[...s.querySelectorAll('.pseyes')].map(e => e.getBoundingClientRect().height / mm / 8)]); z.hidden = true; return r; })()")
+    t(len(sp) == len(S) and all(x[0] <= 286 and x[2] == x[1] and all(abs(y - round(y)) < .01 and y >= 6 for y in x[3:]) for x in S), f'Seyès : un espace par exercice, carreaux de 8 mm, une feuille par page {S}'); p.uncheck('#lignes')
     # ── Projection au TNI, trois tailles d'écran
     for w, h in [(1920, 1080), (1366, 768), (1280, 720), (1024, 768), (820, 1180)]:
-        p.set_viewport_size({'width': w, 'height': h}); N = f'{w}×{h}'
+        p.wait_for_function('!document.fullscreenElement'); p.wait_for_timeout(300); p.set_viewport_size({'width': w, 'height': h}); N = f'{w}×{h}'
         p.click('#projeter'); p.wait_for_selector('.cahier'); p.wait_for_timeout(300)
         t(p.evaluate(DEFILE) == [], f'{N} cahier sans défilement'); txt = p.locator('.cahier').text_content()
         lg = p.evaluate("""() => { const g = [...document.querySelectorAll('.cahier text')].map(e => ({t: e.textContent, c: e.getAttribute('fill'), y: +e.getAttribute('y'), no: e.classList.contains('no'), x: e.getBBox().x + e.getBBox().width}));
@@ -99,7 +103,7 @@ with sync_playwright() as pw:
         p.keyboard.press('z'); t(p.locator('.loupe').is_visible(), 'document en grand'); p.keyboard.press('z'); t(p.locator('.loupe').count() == 0, 'loupe fermée')
         p.keyboard.press('ArrowRight'); p.wait_for_selector('.quest .cons'); p.keyboard.press('a'); p.keyboard.press('c'); p.wait_for_timeout(300); t(p.locator('.parties').is_visible(), f'{N} exercice long partagé en parties'); p.keyboard.press('ArrowUp'); t(p.locator('[data-t=ArrowDown]').is_enabled(), f'{N} partie précédente accessible'); t(p.evaluate(DEFILE) == [] and p.evaluate(QMIN) >= max(16, min(h * .031, w * .024)) - .1, f'{N} exercice très long : ni défilement, ni petit texte {p.evaluate(DEFILE)}')
         p.screenshot(path=CAP / f'long{w}.png'); p.keyboard.press('s'); t(p.locator('.somm button').count() == 6, 'sommaire'); p.locator('.somm button').nth(1).click(); t(p.locator('#pno').inner_text() == '2 / 6', 'saut par le sommaire')
-        p.wait_for_selector('.mvue .q'); p.evaluate('document.exitFullscreen().catch(() => {})') if w == 1920 else p.keyboard.press('Escape'); p.wait_for_timeout(300)
+        p.wait_for_selector('.mvue .q'); p.evaluate('document.exitFullscreen().catch(() => {})') if p.evaluate('!!document.fullscreenElement') else p.keyboard.press('Escape'); p.wait_for_timeout(300)
         if p.locator('#projection').is_visible(): p.keyboard.press('Escape')
         t(p.locator('#projection').is_hidden() and p.locator('#projeter').is_visible(), f'{N} Échap ramène au menu')
     # ── Exercice trop long : prévenu, coupé seulement entre deux questions ; 7 évaluations et modelage très long

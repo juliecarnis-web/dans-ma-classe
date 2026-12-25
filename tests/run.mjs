@@ -1,6 +1,6 @@
 // npm test : règles du menu et du lien, confidentialité du code, cohérence des fichiers.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { MAX, vide, nettoyer, coder, decoder, protegees, ecrans, estVide } from '../public/js/menu.js';
+import { MAX, vide, nettoyer, coder, decoder, protegees, ecrans, estVide, ecrireReglages, lireReglages } from '../public/js/menu.js';
 import { ADRESSES } from '../public/js/adresses.js';
 import { APPLIS } from '../public/js/catalogue.js';
 import { couper, lignes, dateFr } from '../public/js/seyes.js';
@@ -25,6 +25,10 @@ const s = lignes(80, 40); t(['#c6cdea', '#7d84c4', '#d9403a'].every((c) => s.inc
 t(chapitresOk([['01', 'x']]) && !chapitresOk([['01']]) && !chapitresOk([]) && !chapitresOk('x') && !listeOk([{ n: 1 }]), 'formes refusées');
 const ex = { n: '1', titre: '', consigne: '', docs: [{ image: new Blob([], { type: 'image/png' }), legende: '', alt: '' }], blocs: [{ titre: '', items: [{ q: '', c: '' }] }], aide: null };
 t(exerciceOk(ex) && !exerciceOk({ ...ex, docs: [{ image: new Blob([], { type: 'image/svg+xml' }), legende: '', alt: '' }] }) && !exerciceOk({ ...ex, blocs: [{ items: 3 }] }) && !exerciceOk(null), 'exercice : forme contrôlée');
+const r = ecrireReglages({ p: { classCfg: { mode: 'qcm', levels: [1, 3], count: 8, side: true } }, s: 'QCM · Niveau 1' }), avec = nettoyer({ x: [{ a: 'emc', c: '01', t: 'c', r }] }, IDS);
+t(avec.x[0].r === r && eq(decoder(coder(avec), IDS), avec) && /^[A-Za-z0-9_.,:;-]+$/.test(coder(avec)) && lireReglages(r).prefs.classCfg.count === 8, 'réglages de « En classe » : menu → lien → menu');
+for (const m of [{ p: { classCfg: { mode: '<img src=x onerror=1>' } } }, { p: { a: '"' } }, { p: {}, a: '#prof' }, { p: { constructor$: 1 } }]) t(!nettoyer({ x: [{ a: 'emc', c: '01', t: 'c', r: ecrireReglages(m) }] }, IDS).x[0].r, 'réglages douteux ignorés');
+t(/@page \{ size: A4 portrait; margin: 0; \}/.test(readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8')), 'PDF : pas de place pour le titre, l’adresse et la date du navigateur');
 const src = Object.fromEntries(readdirSync(new URL('../public/js/', import.meta.url)).map((f) => [f, readFileSync(new URL(`../public/js/${f}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '')]));
 const tout = Object.values(src).join('\n');
 t(!/postMessage\([^;]*['"]\*['"]/.test(tout), 'aucun postMessage vers *');

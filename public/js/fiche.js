@@ -22,7 +22,11 @@ export function poser(hote, f) {
   return z;
 }
 /** Agrandit toute la fiche, figures comprises. */
-export const grossir = (z, k) => { z.style.zoom = k; };
+const ZOOM = CSS.supports('zoom', '2'); // absent de Firefox avant la version 126
+export const grossir = (z, k) => {
+  if (ZOOM) { z.style.zoom = k; return; }
+  const h = z.getRootNode().host; Object.assign(z.style, { transform: `scale(${k})`, transformOrigin: '0 0', width: `${100 / k}%` }); h.style.height = `${z.offsetHeight * k}px`;
+};
 /** Taille du texte courant de la fiche (celle qui couvre le plus de lettres), sans agrandissement. */
 export function corps(z) {
   const n = new Map(), w = document.createTreeWalker(z, 4);

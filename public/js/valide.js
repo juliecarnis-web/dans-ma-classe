@@ -11,6 +11,16 @@ export const exerciceOk = (e) => !!e && txt(e.n, 12) && txt(e.titre, 300) && txt
 export const ficheOk = (f) => !!f && txt(f.html, 3e7) && txt(f.css, 5e6) && txt(f.police, 500) && txt(f.interligne, 40) && typeof f.taille === 'number' && f.taille > 5 && f.taille < 60
   && Array.isArray(f.parents) && f.parents.length <= 12 && f.parents.every((c) => txt(c, 200));
 
+/** Réglages de « En classe » : nombres, oui/non et mots simples seulement (mêmes règles que dans pont-prof.js). */
+export function simple(v, prof = 0) {
+  if (v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) return true;
+  if (typeof v === 'string') return /^[\p{L}\p{N}\s,.;:+×÷%’()_-]{0,400}$/u.test(v);
+  if (prof >= 6 || !v || typeof v !== 'object') return false;
+  if (Array.isArray(v)) return v.length <= 60 && v.every((x) => simple(x, prof + 1));
+  return Object.keys(v).length <= 60 && Object.entries(v).every(([k, x]) => /^[a-zA-Z]\w{0,30}$/.test(k) && simple(x, prof + 1));
+}
+export const reglagesOk = (r) => !!r && typeof r === 'object' && typeof r.prefs === 'object' && !Array.isArray(r.prefs) && simple(r.prefs) && /^(#classe[a-z-]{0,20}(\?[\w=&,.-]{0,200})?)?$/.test(r.adresse);
+
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BALISES = new Set('B STRONG I EM U S SUP SUB BR SPAN SMALL MARK P UL OL LI TABLE THEAD TBODY TR TH TD'.split(' '));
 const JETER = new Set('SCRIPT STYLE IFRAME OBJECT EMBED TEMPLATE NOSCRIPT SVG MATH'.split(' '));

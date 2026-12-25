@@ -1,7 +1,14 @@
 // Le menu du jour : uniquement des identifiants (appli, chapitre, exercice, mode). Jamais de contenu ni de mot de passe.
 //   e : évaluations (1 à 7) · m : modelage (0 ou 1) · l : leçon (0 ou 1) · x : entraînements (1 à 10)
-//   t (entraînements) : 'c' = En classe, 'p' = Espace enseignant
+//   t (entraînements) : 'c' = En classe, 'p' = Espace enseignant · r : réglages de « En classe » (activité, niveaux, durée…), en base64
+import { reglagesOk } from './valide.js';
 export const MAX = { e: 7, m: 1, l: 1, x: 10 };
+const REGLAGES = /^[A-Za-z0-9_-]{4,8000}$/;
+/** Réglages ↔ texte court pour le menu et le lien. */
+export const ecrireReglages = (o) => { let b = ''; for (const x of new TextEncoder().encode(JSON.stringify(o))) b += String.fromCharCode(x); return btoa(b).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''); };
+export function lireReglages(t) {
+  try { const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0)))); return reglagesOk({ prefs: o.p ?? {}, adresse: o.a ?? '' }) ? { prefs: o.p ?? {}, adresse: o.a ?? '', resume: String(o.s ?? '').slice(0, 160) } : null; } catch { return null; }
+}
 export const vide = () => ({ e: [], m: [], l: [], x: [] });
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const avecEx = (s, i) => s === 'e' || s === 'm' || (s === 'x' && i.t === 'p');
@@ -13,19 +20,19 @@ export function nettoyer(brut, connues) {
     if (out[s].length >= MAX[s] || !i || !connues.includes(i.a) || !ID.test(i.c ?? '')) continue;
     if (s === 'x' && !['c', 'p'].includes(i.t)) continue;
     if (avecEx(s, i) && !ID.test(i.n ?? '')) continue;
-    out[s].push({ a: i.a, c: i.c, ...(avecEx(s, i) ? { n: i.n } : {}), ...(s === 'x' ? { t: i.t } : {}) });
+    out[s].push({ a: i.a, c: i.c, ...(avecEx(s, i) ? { n: i.n } : {}), ...(s === 'x' ? { t: i.t } : {}), ...(s === 'x' && i.t === 'c' && REGLAGES.test(i.r ?? '') && lireReglages(i.r) ? { r: i.r } : {}) });
   }
   return out;
 }
 /** Menu → « e:histoire.01.13,edl.2.21;m:… » (partie du lien après #m=). */
 export const coder = (menu) => Object.keys(MAX).filter((s) => menu[s].length)
-  .map((s) => `${s}:${menu[s].map((i) => [i.a, i.c, ...(s === 'x' ? [i.t] : []), ...(avecEx(s, i) ? [i.n] : [])].join('.')).join(',')}`).join(';');
+  .map((s) => `${s}:${menu[s].map((i) => [i.a, i.c, ...(s === 'x' ? [i.t] : []), ...(avecEx(s, i) ? [i.n] : i.r ? [i.r] : [])].join('.')).join(',')}`).join(';');
 export function decoder(txt, connues) {
   const brut = vide();
-  for (const part of String(txt).slice(0, 4000).split(';')) {
+  for (const part of String(txt).slice(0, 90000).split(';')) {
     const [s, liste] = part.split(':');
     if (!Object.hasOwn(MAX, s) || !liste) continue;
-    brut[s] = liste.split(',').map((x) => { const p = x.split('.'); return s === 'x' ? { a: p[0], c: p[1], t: p[2], n: p[3] } : { a: p[0], c: p[1], n: p[2] }; });
+    brut[s] = liste.split(',').map((x) => { const p = x.split('.'); return s === 'x' ? { a: p[0], c: p[1], t: p[2], n: p[3], r: p[3] } : { a: p[0], c: p[1], n: p[2] }; });
   }
   return nettoyer(brut, connues);
 }

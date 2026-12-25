@@ -1,8 +1,8 @@
 // Dans ma classe ! — composer le menu du jour, le projeter, l'imprimer, le partager.
 import { MATIERES, APPLIS, appliDe } from './catalogue.js';
-import { MAX, vide, nettoyer, coder, decoder, estVide, protegees } from './menu.js';
-import { actualiser, estOuvert, exercicesDe, exercice, deverrouiller, verrouillerTout } from './pont.js';
-import { chapitresOk, esc } from './valide.js';
+import { MAX, vide, nettoyer, coder, decoder, estVide, protegees, ecrireReglages, lireReglages } from './menu.js';
+import { Cadre, actualiser, estOuvert, exercicesDe, exercice, deverrouiller, verrouillerTout } from './pont.js';
+import { chapitresOk, reglagesOk, esc } from './valide.js';
 import { projeter } from './projection.js';
 import { preparer, imprimer } from './papier.js';
 
@@ -14,7 +14,7 @@ const app = $('#app'), IDS = APPLIS.map((a) => a.id);
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(`dans-ma-classe:${k}`)) ?? d; } catch { return d; } };
 const ecrire = (k, v) => { try { localStorage.setItem(`dans-ma-classe:${k}`, JSON.stringify(v)); } catch { /* navigation privée */ } };
 let menu = nettoyer(lire('menu', vide()), IDS);
-for (const a of APPLIS) { const c = lire(`chap:${a.id}`, null); if (chapitresOk(c?.chapitres)) Object.assign(a, { chapitres: c.chapitres, pont: c.pont === true, protege: c.protege === true, projection: c.projection === true, reelle: c.reelle === true }); }
+for (const a of APPLIS) { const c = lire(`chap:${a.id}`, null); if (chapitresOk(c?.chapitres)) Object.assign(a, { chapitres: c.chapitres, pont: c.pont === true, protege: c.protege === true, projection: c.projection === true, reelle: c.reelle === true, reglable: c.reglable === true }); }
 
 const SECTIONS = {
   e: { titre: 'Évaluations', aide: 'De 1 à 7 exercices : à imprimer, et à noter dans le cahier.', bouton: 'Ajouter des évaluations' },
@@ -33,22 +33,23 @@ app.innerHTML = `<header class="tete"><img src="assets/logo.png" alt="" width="1
   <div class="page"><div class="cols" id="cols">${Object.entries(SECTIONS).map(([s, d], k) => `<section class="bloc" data-sec="${s}" aria-labelledby="h-${s}"><h2 id="h-${s}"><span class="num" aria-hidden="true">${k + 1}</span> ${d.titre}</h2><p class="note">${d.aide}</p><ol class="items"></ol><button type="button" class="btn clair ajout">+ ${d.bouton}</button></section>`).join('')}</div>
   <aside class="lance" aria-label="Lancer le menu"><h2>Menu du jour</h2><p id="resume"></p>
     <button type="button" class="btn grand" id="projeter">▶ Projeter au tableau</button>
-    <button type="button" class="btn clair" id="pdf">🖨 PDF des évaluations</button><label class="case"><input type="checkbox" id="lignes"> Ajouter des lignes pour répondre</label>
+    <button type="button" class="btn clair" id="pdf">🖨 PDF des évaluations</button><label class="case"><input type="checkbox" id="lignes"> Ajouter un espace Seyès pour écrire après chaque exercice</label>
     <button type="button" class="btn clair" id="lien">🔗 Copier le lien</button><input class="champ" id="lienvu" readonly hidden aria-label="Lien du menu">
     <div id="cles"></div><button type="button" class="lien" id="vider">Vider le menu</button></aside></div>
   <footer class="pied">Le lien ne contient que des numéros : ni exercice, ni mot de passe.</footer>
-  <dialog id="choix" aria-labelledby="choixt"></dialog><dialog id="serrure" aria-labelledby="serrt"></dialog>`;
+  <dialog id="choix" aria-labelledby="choixt"></dialog><dialog id="serrure" aria-labelledby="serrt"></dialog><dialog id="reglage" aria-labelledby="regt"></dialog>`;
 
 function dessiner() {
   for (const s of Object.keys(SECTIONS)) {
     const z = $(`[data-sec="${s}"]`), l = menu[s];
     $('.items', z).innerHTML = l.map((i, k) => {
       const a = appliDe(i.a), perdu = (a.etat === 'pret' && !a.chapitres.some(([id]) => id === i.c)) || (i.n && estOuvert(i.a) && !exercicesDe(i.a).some((e) => e.n === i.n));
-      return `<li style="--c:${a.couleur}"><img src="${a.logo}" alt=""><span class="quoi"><b>${esc(a.nom)}${i.n ? ` <span class="no">${esc(i.n)}</span>` : ''}</b><small>${esc(chapitre(i))}${s === 'x' ? ` · ${i.t === 'c' ? 'En classe' : 'Espace enseignant'}` : ''}</small>${perdu ? '<small class="perdu">Introuvable dans l’appli : à remplacer.</small>' : ''}</span>
-        <span class="ordre">${MAX[s] > 1 ? `<button type="button" data-m="-1" data-k="${k}" ${k ? '' : 'disabled'} aria-label="Monter ${esc(titre(i))}">↑</button><button type="button" data-m="1" data-k="${k}" ${k < l.length - 1 ? '' : 'disabled'} aria-label="Descendre ${esc(titre(i))}">↓</button>` : ''}<button type="button" data-x="${k}" aria-label="Retirer ${esc(titre(i))}">✕</button></span></li>`;
+      return `<li style="--c:${a.couleur}"><img src="${a.logo}" alt=""><span class="quoi"><b>${esc(a.nom)}${i.n ? ` <span class="no">${esc(i.n)}</span>` : ''}</b><small>${esc(chapitre(i))}${s === 'x' ? ` · ${i.t === 'c' ? 'En classe' : 'Espace enseignant'}` : ''}</small>${i.r ? `<small class="regl">${esc(lireReglages(i.r)?.resume || 'Réglages choisis')}</small>` : ''}${perdu ? '<small class="perdu">Introuvable dans l’appli : à remplacer.</small>' : ''}</span>
+        <span class="ordre">${i.t === 'c' && a.reglable ? `<button type="button" data-g="${k}" aria-label="Régler ${esc(titre(i))}" title="Activité, niveaux, durée…">⚙</button>` : ''}${MAX[s] > 1 ? `<button type="button" data-m="-1" data-k="${k}" ${k ? '' : 'disabled'} aria-label="Monter ${esc(titre(i))}">↑</button><button type="button" data-m="1" data-k="${k}" ${k < l.length - 1 ? '' : 'disabled'} aria-label="Descendre ${esc(titre(i))}">↓</button>` : ''}<button type="button" data-x="${k}" aria-label="Retirer ${esc(titre(i))}">✕</button></span></li>`;
     }).join('');
     const b = $('.ajout', z); b.hidden = l.length >= MAX[s] && MAX[s] > 1; b.textContent = MAX[s] === 1 && l.length ? 'Changer' : `+ ${SECTIONS[s].bouton}`;
     $$('[data-m]', z).forEach((x) => { x.onclick = () => { const k = Number(x.dataset.k), v = k + Number(x.dataset.m); [l[k], l[v]] = [l[v], l[k]]; change(); ($(`[data-m="${x.dataset.m}"][data-k="${v}"]:not(:disabled)`, z) ?? $('[data-m]:not(:disabled)', z))?.focus(); }; });
+    $$('[data-g]', z).forEach((x) => { x.onclick = () => { const i = l[Number(x.dataset.g)]; regler(i, (r) => { if (r) i.r = r; else delete i.r; change(); }); }; });
     $$('[data-x]', z).forEach((x) => { x.onclick = () => { l.splice(Number(x.dataset.x), 1); change(); b.focus(); }; });
   }
   const n = Object.values(menu).reduce((t, l) => t + l.length, 0);
@@ -91,6 +92,27 @@ function serrure(ids, { suite = null, sinon = '' } = {}) {
   paint(); if (!d.open) d.showModal();
 }
 
+// ───── « En classe » : l'écran de réglages de l'appli elle-même. ok(r) : réglages choisis ('' = ceux de l'appli)
+function regler(i, ok) {
+  const a = appliDe(i.a), d = $('#reglage'), av = i.r ? lireReglages(i.r) : null;
+  d.innerHTML = `<div class="dtete"><h2 id="regt">En classe · ${esc(a.nom)}</h2><span class="note" role="status">Ouverture de l’appli…</span><span class="actions"><button type="button" class="btn clair" data-f>Annuler</button><button type="button" class="btn" data-o disabled>✓ ${i.r || menu.x.includes(i) ? 'Enregistrer' : 'Ajouter au menu'}</button></span></div><div class="cadrereg"></div>`;
+  const m = $('[role=status]', d), b = $('[data-o]', d), c = new Cadre(a, { zone: $('.cadrereg', d), titre: `Réglages de En classe, ${a.nom}` });
+  d.addEventListener('close', () => { c.fermer(); d.innerHTML = ''; }, { once: true });
+  $('[data-f]', d).onclick = () => d.close();
+  c.demander('regler', { chapitre: i.c, ...(av ? { reglages: { prefs: av.prefs, adresse: av.adresse } } : {}) }, 20000).then((r) => {
+    if (!r.ok) throw new Error(r.raison); m.textContent = 'Faites vos choix, puis validez.'; b.disabled = false;
+  }).catch(() => { m.textContent = 'L’écran de réglages ne s’est pas ouvert. Vérifiez la connexion, puis réessayez.'; });
+  b.onclick = async () => {
+    b.disabled = true;
+    const r = await c.demander('reglages').catch(() => ({ ok: false }));
+    b.disabled = false;
+    if (!r.ok || (r.reglages && !reglagesOk(r.reglages))) { m.textContent = r.raison === 'incomplet' ? 'Il manque un choix : cochez au moins une notion.' : 'Ces réglages n’ont pas pu être enregistrés.'; return; }
+    const t = r.reglages ? ecrireReglages({ p: r.reglages.prefs, ...(r.reglages.adresse ? { a: r.reglages.adresse } : {}), s: String(r.resume ?? '').slice(0, 160) }) : '';
+    d.close(); ok(t);
+  };
+  d.showModal();
+}
+
 // ───── Choisir : appli → chapitre → exercice (ou mode)
 function choisir(s) {
   const d = $('#choix'), P = { a: null, c: null };
@@ -110,13 +132,17 @@ function choisir(s) {
       return `<button type="button" class="appli" data-a="${x.id}" ${non ? 'disabled' : ''}><img src="${x.logo}" alt=""><span>${x.nom}${non ? `<small>${non}</small>` : ''}</span></button>`;
     }).join('')}</div>`).join('');
     else if (!P.c) corps = `<ul class="chaps">${a.chapitres.map(([id, t]) => { const i = { a: a.id, c: id }; return `<li><button type="button" data-c="${esc(id)}" ${s === 'l' ? `aria-pressed="${pris(i)}"` : ''}><b>${esc(id)}</b> ${esc(t)}</button></li>`; }).join('')}</ul>`;
-    else corps = `${s === 'x' ? `<button type="button" class="btn grand" data-t="c" aria-pressed="${pris({ a: a.id, c: P.c, t: 'c' })}">${pris({ a: a.id, c: P.c, t: 'c' }) ? '✓ ' : ''}En classe : le mode TNI sur cette notion</button><h3>Espace enseignant</h3>` : ''}<div id="exos"></div>`;
+    else corps = `${s === 'x' ? `<button type="button" class="btn grand" data-t="c">${a.reglable ? 'En classe : choisir l’activité, les niveaux…' : `${pris({ a: a.id, c: P.c, t: 'c' }) ? '✓ ' : ''}En classe : le mode TNI sur cette notion`}</button>${a.reglable ? `<p class="note dejac">${menu.x.filter((x) => x.a === a.id && x.c === P.c && x.t === 'c').map((x) => `✓ ${esc(lireReglages(x.r ?? '')?.resume || 'Réglages habituels de l’appli')}`).join('<br>') || 'QCM, niveaux, type d’exercices, nombre d’écrans, durée : tous les réglages de l’appli.'}</p>` : '<p class="note">Pour choisir ici l’activité et les niveaux, installez la dernière version du module dans cette appli.</p>'}<h3>Espace enseignant</h3>` : ''}<div id="exos"></div>`;
     d.innerHTML = `<div class="dtete"><h2 id="choixt">${SECTIONS[s].titre}</h2><button type="button" class="btn ${MAX[s] > 1 && menu[s].length ? '' : 'clair'}" data-f>${MAX[s] > 1 ? `Terminé (${menu[s].length}/${MAX[s]})` : 'Fermer'}</button></div>${fil}${corps}`;
     $('[data-f]', d).onclick = () => d.close();
     $$('[data-r]', d).forEach((b) => { b.onclick = () => { const r = Number(b.dataset.r); if (r < 1) P.a = null; if (r < 2) P.c = null; paint(); }; });
     $$('[data-a]', d).forEach((b) => { b.onclick = () => { P.a = b.dataset.a; paint(); }; });
     $$('[data-c]', d).forEach((b) => { b.onclick = () => { if (s === 'l') { ajouter({ a: P.a, c: b.dataset.c }); return; } P.c = b.dataset.c; paint(); }; });
-    const t = $('[data-t]', d); if (t) t.onclick = () => ajouter({ a: P.a, c: P.c, t: 'c' });
+    const t = $('[data-t]', d); if (t) t.onclick = () => {
+      if (!a.reglable) { ajouter({ a: P.a, c: P.c, t: 'c' }); return; }
+      if (menu.x.length >= MAX.x) { annonce(`${MAX.x} au maximum.`); return; }
+      regler({ a: P.a, c: P.c, t: 'c' }, (r) => { menu.x.push({ a: P.a, c: P.c, t: 'c', ...(r ? { r } : {}) }); change(); paint(); annonce('Ajouté au menu.'); });
+    };
     const z = $('#exos', d); if (!z) return;
     if (!(a.pont && a.protege)) z.innerHTML = '<p class="note">Cette appli n’a pas encore d’espace enseignant relié.</p>';
     else if (!estOuvert(a.id)) { z.innerHTML = '<p class="note">🔒 La liste des exercices est protégée.</p>'; z.append(formulaire(a, paint)); }
@@ -144,7 +170,7 @@ $('#pdf').onclick = () => {
     try {
       const evals = await Promise.all(menu.e.map(async (i) => ({ ex: await exercice(i.a, i.n), matiere: appliDe(i.a).nom, chapitre: chapitre(i), reelle: appliDe(i.a).reelle })));
       z.hidden = false;
-      const longs = await preparer(z, evals, { lignes: $('#lignes').checked });
+      const longs = await preparer(z, evals, { seyes: $('#lignes').checked });
       z.hidden = true; // invisible à l'écran ; la feuille de style d'impression la montre
       const av = document.title; document.title = `Évaluations ${new Date().toLocaleDateString('fr-FR').replaceAll('/', '-')}`;
       const imp = () => imprimer().then((ok) => { document.title = av; annonce(ok ? `Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ».${evals.some((e) => e.reelle) ? ' Pour mesurer les figures de géométrie, imprimez à 100 %.' : ''}` : 'L’impression est bloquée ici (aperçu de claude.ai). Elle marche sur votre site.'); });
@@ -176,4 +202,4 @@ function depuisLien() {
 window.addEventListener('hashchange', depuisLien);
 dessiner(); depuisLien();
 // Chapitres à jour : chaque appli en ligne est interrogée, comme dans « Je révise, je mémorise ».
-actualiser(APPLIS, (a) => { if (a.chapitres) ecrire(`chap:${a.id}`, { chapitres: a.chapitres, pont: a.pont, protege: a.protege, projection: a.projection, reelle: a.reelle }); dessiner(); choisir.paint?.(); });
+actualiser(APPLIS, (a) => { if (a.chapitres) ecrire(`chap:${a.id}`, { chapitres: a.chapitres, pont: a.pont, protege: a.protege, projection: a.projection, reelle: a.reelle, reglable: a.reglable }); dessiner(); choisir.paint?.(); });
