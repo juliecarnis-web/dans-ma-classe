@@ -35,11 +35,11 @@ with sync_playwright() as pw:
             L = ex[k:k + 7]; p.evaluate("m => { location.hash = '#m=' + m }", 'e:' + ','.join(f'{a}.{c}.{n}' for n, c in L)); p.wait_for_timeout(200); p.evaluate("document.querySelector('#toast').textContent = ''"); p.click('#pdf')
             p.wait_for_function("document.querySelector('#toast').textContent.includes('fenêtre') || document.querySelector('#serrure[open]') || document.querySelector('#toast').textContent.includes('pas pu')", timeout=90000)
             long = p.locator('#serrure [data-o]').count() and p.locator('#serrure[open]').count()
-            if long: print('  long :', a, L[int(re.search(r'\d', p.locator('#serrure p').first.inner_text())[0]) - 1]); p.click('#serrure [data-o]'); p.wait_for_function("document.querySelector('#toast').textContent.includes('fenêtre')")
+            if long: print('  long :', p.locator('#serrure p').first.inner_text()[:60]); p.click('#serrure [data-o]'); p.wait_for_function("document.querySelector('#toast').textContent.includes('fenêtre')")
             t('pas pu' not in p.locator('#toast').inner_text(), f'{a} : PDF préparé {L}')
             n = CAP / f'{a}{k // 7}.pdf'; p.pdf(path=n, prefer_css_page_size=True); pages = subprocess.run(['pdftotext', '-layout', n, '-'], capture_output=True, text=True).stdout.split('\f')[:-1]
-            heads = [int(m) for x in pages for m in re.findall(r'– Évaluation (\d)', x)]; t(heads == list(range(1, len(L) + 1)), f'{a} : exercices dans l’ordre {heads}')
-            if not long: t(len(pages) <= len(L) and all('Évaluation' in x for x in pages), f'{a} : aucun exercice coupé ({len(pages)} pages pour {len(L)})')
+            heads = p.evaluate("[...document.querySelectorAll('#papier .pex:not(.suite) h2 .pno')].map(e => e.textContent)"); t([h for j, h in enumerate(heads) if not j or h != heads[j - 1]] == [n for n, c in L], f'{a} : exercices dans l’ordre {heads}')
+            if not long: t(len(pages) <= len(L), f'{a} : aucun exercice coupé ({len(pages)} pages pour {len(L)})')
             t(p.evaluate("[...document.querySelectorAll('#papier .fiche')].every(h => !h.shadowRoot.querySelector('.xcorr, .pcorr, .xc, .crep, script') && h.shadowRoot.querySelector('.xex').textContent.trim().length > 5)"), f'{a} : fiche complète, sans correction')
         # Modelage et projection de chaque exercice (au plus 9)
         for n, ch in ex[::max(1, len(ex) // 9)]:

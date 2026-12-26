@@ -54,7 +54,7 @@ with sync_playwright() as pw:
         return [' '.join(x.split()) for x in subprocess.run(['pdftotext', '-layout', CAP / nom, '-'], capture_output=True, text=True).stdout.split('\f')[:-1]]
     pages = pdf('evaluations.pdf'); tout = ' '.join(pages)
     t('Prénom' in pages[0] and 'Date' in pages[0] and len([x for x in pages if 'Prénom' in x]) == 1, 'ligne Prénom / Date')
-    t(re.findall(r'(\d\d) Histoire – Évaluation (\d)', tout) == [('00', '1'), ('13', '2'), ('01', '3')], 'exercices dans l’ordre choisi')
+    t(re.findall(r'(\d\d) Histoire : ', tout) == ['00', '13', '01'] and 'Évaluation' not in tout, 'exercices dans l’ordre choisi')
     t(all(x not in tout for x in ['La prise de la Bastille.', 'En 1792.', 'Le document 2.', '14 juillet 1789.']), 'PDF sans correction')
     for a, z in [('Quelle scène', 'Imagine les bruits'), ('En quelle année', 'Combien d’années'), ('Quel document est un texte', 'Regarde d’abord')]: t(any(a in x and z in x for x in pages), f'exercice entier sur une page : {a}')
     t(p.evaluate("Math.min(...[...document.querySelectorAll('#papier .q, #papier .pcons')].map(e => parseFloat(getComputedStyle(e).fontSize)))") >= 18.6, 'texte du PDF : 14 pt au moins')
@@ -117,7 +117,7 @@ with sync_playwright() as pw:
         if p.locator('[data-p="1"]').is_disabled(): break
         p.click('[data-p="1"]')
     t(vus == 14, f'modelage long : les 14 questions sont accessibles ({vus})'); p.click('#pqu')
-    p.evaluate("location.hash = '#m=e:histoire.01.13,histoire.00.02'"); p.wait_for_timeout(300); p.click('#pdf'); p.locator('#serrure [data-o]').wait_for(timeout=20000); t('Évaluation 2' in p.locator('#serrure').inner_text(), 'exercice de plus d’une page : prévenue'); p.click('#serrure [data-o]'); p.wait_for_timeout(300)
+    p.evaluate("location.hash = '#m=e:histoire.01.13,histoire.00.02'"); p.wait_for_timeout(300); p.click('#pdf'); p.locator('#serrure [data-o]').wait_for(timeout=20000); t('Histoire n° 02' in p.locator('#serrure').inner_text(), 'exercice de plus d’une page : prévenue'); p.click('#serrure [data-o]'); p.wait_for_timeout(300)
     pages = pdf('long.pdf'); t(all(any(f'Question {k} ' in x for x in pages) for k in range(1, 15)), 'exercice long : rien ne manque')
     # ── Tout verrouiller, puis le lien dans un navigateur neuf (à l'école)
     p.click('#fermer'); t(p.locator('#papier').inner_html() == '' and p.locator('#cadres iframe').count() == 0, 'verrouiller efface les contenus'); c.close()

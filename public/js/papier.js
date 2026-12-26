@@ -52,9 +52,9 @@ function oterCahier(x) {
 }
 /** evals : [{ ex, matiere, chapitre }]. seyes : un espace pour écrire après chaque exercice. Renvoie les numéros des évaluations plus longues qu'une page. */
 export async function preparer(zone, evals, { seyes = false } = {}) {
-  const titre = ({ ex, matiere, chapitre }, k) => `<h2><span class="pno">${esc(ex.n)}</span> ${esc(matiere)} – Évaluation ${k + 1} : ${esc(chapitre)}</h2>`;
+  const titre = ({ ex, matiere, chapitre }) => `<h2><span class="pno">${esc(ex.n)}</span> ${esc(matiere)} : ${esc(chapitre)}</h2>`;
   zone.innerHTML = `<div class="feuille"><header class="ptete"><img src="assets/logo.png" alt="" width="76" height="76"><div class="pnom"><span>Prénom : <i></i></span><span>Date : <i></i></span></div></header>
-    ${evals.map((e, k) => `<article class="pex" data-k="${k + 1}">${titre(e, k)}${e.ex.fiche ? '<div class="fiche"></div>' : `<p class="pcons">${propre(e.ex.consigne)}</p><div class="pdocs n${Math.min(3, e.ex.docs.length)}">${docsHtml(e.ex)}</div>${questionsHtml(e.ex)}${aideHtml(e.ex)}`}</article>`).join('')}</div>`;
+    ${evals.map((e, k) => `<article class="pex" data-k="${k + 1}">${titre(e)}${e.ex.fiche ? '<div class="fiche"></div>' : `<p class="pcons">${propre(e.ex.consigne)}</p><div class="pdocs n${Math.min(3, e.ex.docs.length)}">${docsHtml(e.ex)}</div>${questionsHtml(e.ex)}${aideHtml(e.ex)}`}</article>`).join('')}</div>`;
   // Fiches dessinées par les applis : agrandies pour que le texte atteigne 14 pt (sauf figures en taille réelle).
   zone.querySelectorAll('.pex').forEach((x, k) => { const f = x.querySelector('.fiche'); if (f) { const { fiche } = evals[k].ex; x.fz = poser(f, fiche); x.zmax = evals[k].reelle ? 1 : Math.max(1, 14 * 96 / 72 / corps(x.fz)); grossir(x.fz, x.zmax); } });
   if (seyes) zone.querySelectorAll('.pex').forEach(oterCahier);
@@ -117,7 +117,7 @@ export async function preparer(zone, evals, { seyes = false } = {}) {
   feuille.replaceChildren(...pages.map((p, k) => {
     const s = document.createElement('section'); s.className = `ppage${p.long ? ' longue' : ''}`;
     if (!k) s.append(entete);
-    if (p.cahier) { const t = document.createElement('h2'); t.textContent = `Évaluation ${p.cahier} : ma réponse`; s.append(t, cahier(Math.floor((PAGE - 14) / C))); return s; }
+    if (p.cahier) { const t = document.createElement('h2'); t.innerHTML = `<span class="pno">${esc(evals[p.cahier - 1].ex.n)}</span> ${esc(evals[p.cahier - 1].matiere)} : ma réponse`; s.append(t, cahier(Math.floor((PAGE - 14) / C))); return s; }
     let libres = seyes && !p.long ? Math.floor(p.reste / MM / C) : 0;
     p.arts.forEach((x, j) => {
       s.append(x); if (!seyes || p.long || p.suite || pages[k + 1]?.suite || pages[k + 1]?.cahier === Number(x.dataset.k)) return;

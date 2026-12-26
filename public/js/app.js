@@ -299,7 +299,7 @@ $(`#pdf${fin}`).onclick = () => {
       z.hidden = true; // invisible à l'écran ; la feuille de style d'impression la montre
       const av = document.title; document.title = `Évaluations ${nom.toLowerCase()} ${new Date().toLocaleDateString('fr-FR').replaceAll('/', '-')}`;
       const imp = () => imprimer().then((ok) => { document.title = av; annonce(ok ? `Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ».${evals.some((e) => e.reelle) ? ' Pour mesurer les figures de géométrie, imprimez à 100 %.' : ''}` : 'L’impression est bloquée ici (aperçu de claude.ai). Elle marche sur votre site.'); });
-      if (longs.length) avertir(longs, imp, () => { document.title = av; }); else await imp();
+      if (longs.length) avertir(longs.map((k) => `${evals[k - 1].matiere} n° ${evals[k - 1].ex.n}`), imp, () => { document.title = av; }); else await imp();
     } catch (e) { annonce(e.message === 'introuvable' ? 'Un exercice n’existe plus dans son appli : remplacez-le.' : 'Le PDF n’a pas pu être préparé. Vérifiez la connexion, puis réessayez.'); }
     b.disabled = !menu.e.length;
   };
@@ -309,7 +309,7 @@ $(`#vider${fin}`).onclick = () => { const av = jour[d]; jour[d] = vide(); change
 }
 function avertir(longs, oui, non) {
   const d = $('#serrure'), s = longs.length > 1;
-  d.innerHTML = `<h2 id="serrt">Exercice${s ? 's' : ''} plus long${s ? 's' : ''} qu’une page</h2><p>Évaluation${s ? 's' : ''} ${longs.join(', ')} : même avec de petits documents, ${s ? 'ces exercices ne tiennent' : 'cet exercice ne tient'} pas sur une page A4. ${s ? 'Ils seront coupés' : 'Il sera coupé'} entre deux questions.</p><div class="actions"><button type="button" class="btn" data-o>Imprimer quand même</button><button type="button" class="btn clair" data-f>Annuler</button></div>`;
+  d.innerHTML = `<h2 id="serrt">Exercice${s ? 's' : ''} plus long${s ? 's' : ''} qu’une page</h2><p>${esc(longs.join(', '))} : même avec de petits documents, ${s ? 'ces exercices ne tiennent' : 'cet exercice ne tient'} pas sur une page A4. ${s ? 'Ils seront coupés' : 'Il sera coupé'} entre deux questions.</p><div class="actions"><button type="button" class="btn" data-o>Imprimer quand même</button><button type="button" class="btn clair" data-f>Annuler</button></div>`;
   $('[data-o]', d).onclick = () => { d.close(); oui(); }; $('[data-f]', d).onclick = () => { d.close(); non(); };
   d.showModal();
 }
