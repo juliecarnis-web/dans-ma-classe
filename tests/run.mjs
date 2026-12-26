@@ -29,6 +29,12 @@ const r = ecrireReglages({ p: { classCfg: { mode: 'qcm', levels: [1, 3], count: 
 t(avec.x[0].r === r && eq(decoder(coder(avec), IDS), avec) && /^[A-Za-z0-9_.,:;-]+$/.test(coder(avec)) && lireReglages(r).prefs.classCfg.count === 8, 'réglages de « En classe » : menu → lien → menu');
 for (const m of [{ p: { classCfg: { mode: '<img src=x onerror=1>' } } }, { p: { a: '"' } }, { p: {}, a: '#prof' }, { p: { constructor$: 1 } }]) t(!nettoyer({ x: [{ a: 'emc', c: '01', t: 'c', r: ecrireReglages(m) }] }, IDS).x[0].r, 'réglages douteux ignorés');
 t(/@page \{ size: A4 portrait; margin: 0; \}/.test(readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8')), 'PDF : pas de place pour le titre, l’adresse et la date du navigateur');
+// Compréhension : anciens codes de chapitres (01 à 08 → 0 à 7)
+const CO = [...new Set([...IDS, 'comprehension', 'orthographe'])], rA = ecrireReglages({ p: { classCfg: { ids: ['04', '05'], mode: 'qcm' } }, s: 'QCM' });
+const vieux = { e: [{ a: 'comprehension', c: '04', n: '34' }, { a: 'orthographe', c: '04', n: '41' }, { a: 'comprehension', c: '3', n: '34' }], l: [{ a: 'comprehension', c: '01' }], x: [{ a: 'comprehension', c: '08', t: 'c', r: rA }, { a: 'orthographe', c: '04', t: 'c', r: rA }] }, conv = nettoyer(vieux, CO);
+t(eq(conv.e, [{ a: 'comprehension', c: '3', n: '34' }, { a: 'orthographe', c: '04', n: '41' }]) && conv.l[0].c === '0' && conv.x[0].c === '7', 'anciens codes de Compréhension convertis, sans doublon ; les autres applis gardent les leurs');
+t(eq(lireReglages(conv.x[0].r).prefs.classCfg, { ids: ['3', '4'], mode: 'qcm' }) && conv.x[1].r === rA, 'réglages « En classe » de Compréhension convertis aussi');
+t(eq(nettoyer(conv, CO), conv) && eq(decoder('e:comprehension.04.34;l:comprehension.01', CO), { ...vide(), e: [{ a: 'comprehension', c: '3', n: '34' }], l: [{ a: 'comprehension', c: '0' }] }), 'conversion : ancien lien compris, une seconde lecture ne change rien');
 const seul = { ...jourVide(), aprem: plein }, deux = { matin: avec, aprem: plein };
 t(coderJour({ ...jourVide(), matin: plein }) === `m=${coder(plein)}` && coderJour(seul) === `a=${coder(plein)}`, 'lien : matin seul, ou après-midi seul');
 t(eq(decoderJour(coderJour(deux), IDS), deux) && eq(decoderJour(coderJour(seul), IDS), seul), 'lien : matin et après-midi retrouvés, chacun à sa place');

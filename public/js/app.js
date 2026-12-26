@@ -1,6 +1,6 @@
 // Dans ma classe ! — composer le menu du jour, le projeter, l'imprimer, le partager.
 import { MATIERES, APPLIS, appliDe, teinte } from './catalogue.js';
-import { MAX, vide, MOMENTS, nettoyerJour, coderJour, decoderJour, estVide, protegees, ecrireReglages, lireReglages } from './menu.js';
+import { MAX, vide, codeActuel, MOMENTS, nettoyerJour, coderJour, decoderJour, estVide, protegees, ecrireReglages, lireReglages } from './menu.js';
 import { Cadre, actualiser, estOuvert, exercicesDe, exercice, deverrouiller, refermer, verrouillerTout } from './pont.js';
 import { chapitresOk, reglagesOk, esc } from './valide.js';
 import * as T from './trousseau.js';
@@ -16,8 +16,9 @@ const app = $('#app'), IDS = APPLIS.map((a) => a.id);
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(`dans-ma-classe:${k}`)) ?? d; } catch { return d; } };
 const ecrire = (k, v) => { try { localStorage.setItem(`dans-ma-classe:${k}`, JSON.stringify(v)); } catch { /* navigation privée */ } };
 let jour = nettoyerJour(lire('menu', null), IDS);
+ecrire('menu', jour); // anciens codes de chapitres convertis une fois pour toutes
 let menu = jour.matin; // la demi-journée en cours de réglage
-for (const a of APPLIS) { const c = lire(`chap:${a.id}`, null); if (chapitresOk(c?.chapitres)) Object.assign(a, { chapitres: c.chapitres, pont: c.pont === true, protege: c.protege === true, projection: c.projection === true, reelle: c.reelle === true, reglable: c.reglable === true }); }
+for (const a of APPLIS) { const c = lire(`chap:${a.id}`, null); if (chapitresOk(c?.chapitres)) Object.assign(a, { chapitres: c.chapitres.map(([id, t]) => [codeActuel(a.id, id), t]), pont: c.pont === true, protege: c.protege === true, projection: c.projection === true, reelle: c.reelle === true, reglable: c.reglable === true }); }
 
 const SECTIONS = {
   e: { titre: 'Évaluations', aide: 'De 1 à 7 exercices : à imprimer, et à noter dans le cahier.', bouton: 'Ajouter des évaluations' },

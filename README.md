@@ -31,6 +31,9 @@ Le bouton « En classe : choisir l'activité, les niveaux… » ouvre l'écran d
 ## Matin et après-midi
 Deux menus indépendants (`jour.matin`, `jour.aprem`), avec les mêmes possibilités. Le lien contient les demi-journées remplies : `#m=…`, `#a=…` ou `#m=…&a=…`. Les anciens liens `#m=…` et l'ancien menu enregistré deviennent ceux du matin.
 
+## Codes des chapitres de Compréhension
+Depuis décembre 2026 : 0 à 7, comme le manuel, au lieu de 01 à 08. `codeActuel` (menu.js) convertit les anciens menus, liens et réglages « En classe », pour cette appli seulement.
+
 ## PDF des évaluations
 Les marges sont dans la page (`.ppage`), avec `@page { margin: 0 }` : le navigateur n'a pas la place d'écrire son titre, son adresse et sa date. Case « espace Seyès » : carreaux de 8 mm, 6 rangs au moins après chaque exercice, puis toute la place libre de la page ; s'il n'y a pas la place, une page de Seyès suit l'exercice. Avec le Seyès, « dans ton cahier » et « sur ton cahier » sont retirés des consignes imprimées (`sansCahier`).
 La feuille fait 210 mm de large (Safari agrandit les pages plus étroites) et moins de 277 mm de haut (marge de sécurité contre les feuilles blanches). Les documents côte à côte ont la même hauteur et grandissent quand la page a de la place.

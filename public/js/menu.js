@@ -13,14 +13,29 @@ export const vide = () => ({ e: [], m: [], l: [], x: [] });
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const avecEx = (s, i) => s === 'e' || s === 'm' || (s === 'x' && i.t === 'p');
 
+/** Décembre 2026 : dans Compréhension, les chapitres 01 à 08 sont devenus 0 à 7 (ceux du manuel). Les deux séries ne se recouvrent pas.
+ *  Les menus enregistrés et les liens d'avant sont convertis à la lecture ; les autres applis ne sont pas concernées. */
+export const codeActuel = (a, c) => (a === 'comprehension' && /^0[1-8]$/.test(c ?? '') ? String(Number(c) - 1) : c);
+/** Les réglages de « En classe » contiennent aussi les notions cochées. */
+function reglagesActuels(a, t) {
+  const o = lireReglages(t), ids = o?.prefs.classCfg?.ids;
+  if (!Array.isArray(ids) || ids.every((c) => codeActuel(a, c) === c)) return t;
+  return ecrireReglages({ p: { ...o.prefs, classCfg: { ...o.prefs.classCfg, ids: ids.map((c) => codeActuel(a, c)) } }, ...(o.adresse ? { a: o.adresse } : {}), s: o.resume });
+}
+
 /** Remet un menu en forme : tout ce qui n'a pas la forme attendue est ignoré. */
 export function nettoyer(brut, connues) {
-  const out = vide();
+  const out = vide(), convertis = new Set();
   for (const s of Object.keys(MAX)) for (const i of Array.isArray(brut?.[s]) ? brut[s] : []) {
     if (out[s].length >= MAX[s] || !i || !connues.includes(i.a) || !ID.test(i.c ?? '')) continue;
     if (s === 'x' && !['c', 'p'].includes(i.t)) continue;
     if (avecEx(s, i) && !ID.test(i.n ?? '')) continue;
-    out[s].push({ a: i.a, c: i.c, ...(avecEx(s, i) ? { n: i.n } : {}), ...(s === 'x' ? { t: i.t } : {}), ...(s === 'x' && i.t === 'c' && REGLAGES.test(i.r ?? '') && lireReglages(i.r) ? { r: i.r } : {}) });
+    const e = { a: i.a, c: codeActuel(i.a, i.c), ...(avecEx(s, i) ? { n: i.n } : {}), ...(s === 'x' ? { t: i.t } : {}), ...(s === 'x' && i.t === 'c' && REGLAGES.test(i.r ?? '') && lireReglages(i.r) ? { r: reglagesActuels(i.a, i.r) } : {}) };
+    // Choisi avant ET après le changement : une seule fois suffit.
+    const jumeau = out[s].find((x) => JSON.stringify(x) === JSON.stringify(e));
+    if (jumeau && (e.c !== i.c || convertis.has(jumeau))) continue;
+    if (e.c !== i.c) convertis.add(e);
+    out[s].push(e);
   }
   return out;
 }
