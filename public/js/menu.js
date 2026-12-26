@@ -1,8 +1,9 @@
 // Le menu du jour : uniquement des identifiants (appli, chapitre, exercice, mode). Jamais de contenu ni de mot de passe.
-//   e : évaluations (1 à 7) · m : modelage (0 ou 1) · l : leçon (0 ou 1) · x : entraînements (1 à 10)
+//   e : évaluations (sans limite) · m : modelage (0 ou 1) · l : leçon (0 ou 1) · x : entraînements (sans limite)
 //   t (entraînements) : 'c' = En classe, 'p' = Espace enseignant · r : réglages de « En classe » (activité, niveaux, durée…), en base64
 import { reglagesOk } from './valide.js';
-export const MAX = { e: 7, m: 1, l: 1, x: 10 };
+export const MAX = { e: Infinity, m: 1, l: 1, x: Infinity };
+export const PAR_CAHIER = 7; // évaluations par écran de cahier : au-delà, l'écriture serait trop petite pour être lue de loin
 const REGLAGES = /^[A-Za-z0-9_-]{4,8000}$/;
 /** Réglages ↔ texte court pour le menu et le lien. */
 export const ecrireReglages = (o) => { let b = ''; for (const x of new TextEncoder().encode(JSON.stringify(o))) b += String.fromCharCode(x); return btoa(b).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''); };
@@ -44,7 +45,7 @@ export const coder = (menu) => Object.keys(MAX).filter((s) => menu[s].length)
   .map((s) => `${s}:${menu[s].map((i) => [i.a, i.c, ...(s === 'x' ? [i.t] : []), ...(avecEx(s, i) ? [i.n] : i.r ? [i.r] : [])].join('.')).join(',')}`).join(';');
 export function decoder(txt, connues) {
   const brut = vide();
-  for (const part of String(txt).slice(0, 90000).split(';')) {
+  for (const part of String(txt).split(';')) {
     const [s, liste] = part.split(':');
     if (!Object.hasOwn(MAX, s) || !liste) continue;
     brut[s] = liste.split(',').map((x) => { const p = x.split('.'); return s === 'x' ? { a: p[0], c: p[1], t: p[2], n: p[3], r: p[3] } : { a: p[0], c: p[1], n: p[2] }; });
@@ -60,15 +61,15 @@ export const nettoyerJour = (b, connues) => (b?.matin || b?.aprem ? { matin: net
 export const coderJour = (jour) => Object.entries(MOMENTS).filter(([d]) => !estVide(jour[d])).map(([d, l]) => `${l}=${coder(jour[d])}`).join('&');
 export function decoderJour(txt, connues) {
   const jour = jourVide();
-  for (const part of String(txt).slice(0, 180000).split('&')) for (const [d, l] of Object.entries(MOMENTS)) if (part.startsWith(`${l}=`)) jour[d] = decoder(part.slice(2), connues);
+  for (const part of String(txt).split('&')) for (const [d, l] of Object.entries(MOMENTS)) if (part.startsWith(`${l}=`)) jour[d] = decoder(part.slice(2), connues);
   return jour;
 }
 export const estVide = (menu) => !Object.values(menu).some((l) => l.length);
 /** Applis du menu dont l'espace enseignant est nécessaire (dans l'ordre du menu). sections : « exl »… pour n'en regarder que certaines. */
 export const protegees = (menu, sections = 'emx') => [...new Set([...sections].flatMap((s) => menu[s].filter((i) => avecEx(s, i)).map((i) => i.a)))];
-/** Un écran par élément : le cahier (toutes les évaluations), le modelage, la leçon, puis chaque entraînement. */
+/** Un écran par élément : le cahier (les évaluations, 7 par écran), le modelage, la leçon, puis chaque entraînement. */
 export const ecrans = (menu) => [
-  ...(menu.e.length ? [{ type: 'cahier' }] : []),
+  ...Array.from({ length: Math.ceil(menu.e.length / PAR_CAHIER) }, (_, k, n = Math.ceil(menu.e.length / PAR_CAHIER)) => ({ type: 'cahier', evals: menu.e.slice(k * PAR_CAHIER, (k + 1) * PAR_CAHIER), no: k + 1, sur: n })),
   ...menu.m.map((i) => ({ type: 'modelage', i })),
   ...menu.l.map((i) => ({ type: 'apprendre', i })),
   ...menu.x.map((i) => ({ type: i.t === 'c' ? 'classe' : 'prof', i })),

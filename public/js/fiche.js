@@ -21,8 +21,16 @@ export function poser(hote, f) {
   z.querySelectorAll('ol > li').forEach((li) => { if (!li.hasAttribute('value')) li.value = [...li.parentElement.children].indexOf(li) + (li.parentElement.start || 1); });
   return z;
 }
+/** Safari ne sait pas imprimer un texte en colonnes (il remet tout sur une seule, et la page déborde) : les listes en colonnes deviennent des grilles. */
+export function sansColonnes(z) {
+  for (const e of z.querySelectorAll('ol, ul, div')) {
+    const n = Number(getComputedStyle(e).columnCount); if (!(n > 1)) continue;
+    const g = getComputedStyle(e).columnGap;
+    Object.assign(e.style, { columns: 'auto', display: 'grid', gridAutoFlow: 'column', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(e.childElementCount / n)}, auto)`, columnGap: g });
+  }
+}
 /** Agrandit toute la fiche, figures comprises. */
-const ZOOM = CSS.supports('zoom', '2'); // absent de Firefox avant la version 126
+export const ZOOM = !!globalThis.CSS?.supports('zoom', '2'); // absent de Firefox avant la version 126
 export const grossir = (z, k) => {
   if (ZOOM) { z.style.zoom = k; return; }
   const h = z.getRootNode().host; Object.assign(z.style, { transform: `scale(${k})`, transformOrigin: '0 0', width: `${100 / k}%` }); h.style.height = `${z.offsetHeight * k}px`;

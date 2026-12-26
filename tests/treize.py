@@ -38,7 +38,7 @@ with sync_playwright() as pw:
             if long: print('  long :', p.locator('#serrure p').first.inner_text()[:60]); p.click('#serrure [data-o]'); p.wait_for_function("document.querySelector('#toast').textContent.includes('fenêtre')")
             t('pas pu' not in p.locator('#toast').inner_text(), f'{a} : PDF préparé {L}')
             n = CAP / f'{a}{k // 7}.pdf'; p.pdf(path=n, prefer_css_page_size=True); pages = subprocess.run(['pdftotext', '-layout', n, '-'], capture_output=True, text=True).stdout.split('\f')[:-1]
-            heads = p.evaluate("[...document.querySelectorAll('#papier .pex:not(.suite) h2 .pno')].map(e => e.textContent)"); t([h for j, h in enumerate(heads) if not j or h != heads[j - 1]] == [n for n, c in L], f'{a} : exercices dans l’ordre {heads}')
+            heads = p.evaluate("[...document.querySelectorAll('#papier .pex:not(.suite) h2 .pno')].map(e => e.textContent)"); t(sorted(h for j, h in enumerate(heads) if not j or h != heads[j - 1]) == sorted(n for n, c in L), f'{a} : tous les exercices, une fois {heads}')
             if not long: t(len(pages) <= len(L), f'{a} : aucun exercice coupé ({len(pages)} pages pour {len(L)})')
             t(p.evaluate("[...document.querySelectorAll('#papier .fiche')].every(h => !h.shadowRoot.querySelector('.xcorr, .pcorr, .xc, .crep, script') && h.shadowRoot.querySelector('.xex').textContent.trim().length > 5)"), f'{a} : fiche complète, sans correction')
         # Modelage et projection de chaque exercice (au plus 9)

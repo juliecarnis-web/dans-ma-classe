@@ -19,7 +19,7 @@ export function projeter(menu, depart, ctx) {
   const etats = liste.map(() => ({ vu: 0, corr: false, encre: { actes: [] }, part: 50, rangs: 11, page: 0 }));
   const outil = { couleur: 'bleu', trait: 'moyen', gomme: false };
   let i = -1, vue = null, sortieVoulue = false;
-  const nomDe = (e) => (e.type === 'cahier' ? 'Évaluations du jour' : `${NOMS[e.type]} · ${ctx.titre(e.i)}`);
+  const nomDe = (e) => (e.type === 'cahier' ? `Évaluations du jour${e.sur > 1 ? ` (${e.no} / ${e.sur})` : ''}` : `${NOMS[e.type]} · ${ctx.titre(e.i)}`);
 
   z.innerHTML = `<div class="scenes" id="scenes"></div>
     <footer class="pbarre" id="pbarre" tabindex="-1"><button class="btn" id="pav" aria-label="Écran précédent" title="Écran précédent (←)">‹</button>
@@ -39,9 +39,9 @@ export function projeter(menu, depart, ctx) {
   const carte = (html) => `<div class="carte">${html}</div>`;
   function erreur(s, e, relancer) { s.innerHTML = carte(`<h2>Écran indisponible</h2><p>${RAISONS[e.message] ?? 'L’exercice n’a pas pu être ouvert.'}</p><button class="btn">Réessayer</button>`); $('button', s).onclick = relancer; }
 
-  function cahier(s) {
-    const evals = menu.e.map((x) => ({ no: x.n, texte: `${ctx.appliDe(x.a).nom} : ${ctx.chapitre(x)}` }));
-    const dessine = () => { s.innerHTML = pageCahier(dateFr(), evals, s.clientWidth / Math.max(1, s.clientHeight), esc).svg; };
+  function cahier(s, e) {
+    const evals = e.evals.map((x) => ({ no: x.n, texte: `${ctx.appliDe(x.a).nom} : ${ctx.chapitre(x)}` }));
+    const dessine = () => { s.innerHTML = pageCahier(e.no === 1 ? dateFr() : '', evals, s.clientWidth / Math.max(1, s.clientHeight), esc).svg; };
     document.fonts.load("400 40px 'Playwrite FR Moderne'").then(dessine, dessine);
     return { ajuste: dessine };
   }
@@ -277,7 +277,7 @@ export function projeter(menu, depart, ctx) {
     $('#pta', z).hidden = !(e.type in LARGEUR) || (e.type === 'prof' && !ctx.appliDe(e.i.a).projection);
     if (s) { s.hidden = false; vue = ecransVus[i]; vue.ajuste?.(); } else {
       s = document.createElement('div'); s.className = `scene s-${e.type}`; s.dataset.s = i; scenes.append(s);
-      vue = ecransVus[i] = e.type === 'cahier' ? cahier(s) : e.type === 'modelage' ? modelage(s, e.i, etats[i]) : e.type === 'prof' ? prof(s, e.i, etats[i]) : appli(s, e.i, e.type);
+      vue = ecransVus[i] = e.type === 'cahier' ? cahier(s, e) : e.type === 'modelage' ? modelage(s, e.i, etats[i]) : e.type === 'prof' ? prof(s, e.i, etats[i]) : appli(s, e.i, e.type);
     }
     $('#prg', z).hidden = !vue.regler;
     $('#pbarre', z).focus({ preventScroll: true });

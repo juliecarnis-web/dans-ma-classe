@@ -30,8 +30,10 @@ export function pageCahier(date, evals, ratio, esc) {
     const w = R * 8 * ratio; rendu = [];
     let k = 1, ok = true;
     const poser = (texte, no, couleur) => couper(texte, w - X - 2.5).forEach((t, j) => { if (mesure(t) > w - X - 1) ok = false; rendu.push({ y: k * 8, t, no: j ? '' : no, couleur }); k++; });
-    poser(date, '', BLEU); if (rendu.length > 1) ok = false; // la date reste sur une ligne
-    if (evals.length) k++; // une ligne sautée après la date
+    if (date) { // la suite des évaluations, sur un autre écran, ne la répète pas
+      poser(date, '', BLEU); if (rendu.length > 1) ok = false; // la date reste sur une ligne
+      if (evals.length) k++; // une ligne sautée après la date
+    }
     for (const e of evals) { poser(e.texte, '', ROUGE); rendu.push({ y: k * 8, t: '', no: `N°${e.no}`, couleur: ROUGE }); k++; } // la ligne du numéro sépare aussi les titres
     if (!ok || k > R) continue;
     if (k < R) rendu.forEach((l) => { l.y += 8; }); // s'il reste une ligne, on saute la première

@@ -50,6 +50,8 @@ dialog { border: 0; border-radius: 18px; padding: 20px 22px; width: min(860px, c
 dialog::backdrop { background: rgb(3 18 58 / .55); }
 #reglage { width: min(1500px, calc(100vw - 24px)); height: calc(100vh - 24px); padding: 12px 14px; } #reglage[open] { display: flex; flex-direction: column; } #reglage .dtete { flex: none; flex-wrap: wrap; } #reglage .dtete .note { flex: 1; min-width: 14em; }
 .cadrereg { flex: 1; min-height: 0; border: 2px solid var(--trait); border-radius: 12px; overflow: hidden; } .cadrereg iframe { width: 100%; height: 100%; border: 0; display: block; } .dejac { margin: 8px 0 0; } .quoi .regl { font-size: .84rem; }
+/* Lignes de Seyès sous chaque évaluation, avant l'impression */
+.nblignes { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; } .nblignes li { display: flex; align-items: center; gap: 10px; background: var(--doux); border-left: 6px solid var(--c); border-radius: 10px; padding: 4px 8px 4px 12px; } .nblignes .quoi { flex: 1; min-width: 0; } .nblignes output { min-width: 5.2em; text-align: center; font-weight: 700; } .nblignes .btn { min-width: 44px; padding-inline: 0; }
 /* Le domaine choisi donne sa couleur à toute la fenêtre. */
 .appli[data-a] { border-left: 6px solid var(--c); background: var(--doux); color: var(--encre); font-weight: 700; } .appli small { font-weight: 400; } .appli[data-a]:hover:not(:disabled) { border-color: var(--c); }
 dialog.teinte { --action: var(--c); --pale: var(--doux); border-top: 10px solid var(--c); } .teinte :is(h2, h3, .fil .lien) { color: var(--encre); }
@@ -105,13 +107,13 @@ body.en-projection { overflow: hidden; } body.en-projection main { visibility: h
 .feuille.pages { width: 210mm; } .feuille { width: 184mm; background: #fff; color: #111; font: 15pt/1.35 'Andika', sans-serif; }
 .ptete { display: flex; align-items: center; gap: 8mm; border-bottom: .5mm solid #111; padding-bottom: 3mm; margin-bottom: 3mm; } .pnom { flex: 1; display: flex; gap: 8mm; } .pnom span { display: flex; flex: 3; align-items: baseline; gap: 2mm; white-space: nowrap; } .pnom span + span { flex: 2; } .pnom i { flex: 1; border-bottom: .3mm dotted #333; }
 .pex { padding: 3mm 0 5mm; font-size: 15pt; } .pex.serre { font-size: 14pt; } .pex li, .pex figure, .pex h2, .pex .pcons, .pex .aide { break-inside: avoid; } .pex h2, .pex .pcons, .pex .pdocs { break-after: avoid; } .pex + .pex { border-top: .3mm solid #999; }
-.pex h2 { font: 700 14pt/1.3 'Andika', sans-serif; margin-bottom: 3mm; } .pno { border: .5mm solid #111; border-radius: 1.5mm; padding: 0 2mm; } .pcons { font-weight: 700; margin: 0 0 3mm; }
+.pex h2, .ppage > h2 { display: flex; align-items: baseline; gap: 2mm; } .pex h2 { font: 700 14pt/1.3 'Andika', sans-serif; margin-bottom: 3mm; } .pno { flex: none; border: .5mm solid #111; border-radius: 1.5mm; padding: 0 2mm; } .pcons { font-weight: 700; margin: 0 0 3mm; }
 .pdocs { margin-bottom: 4mm; } .pdocs .rang { display: flex; gap: 6mm; justify-content: center; } .pdocs .rang + .rang { margin-top: 3mm; }
 .pdocs .doc { flex: var(--r, 1) 1 0; max-width: calc(var(--hd, 95mm) * var(--r, 1)); min-width: 0; display: block; } .pdocs .rang > .doc:only-child { flex: 1; max-width: none; } .pdocs .doc img { display: block; width: 100%; height: auto; max-height: none; border-radius: 0; } .pdocs .rang > .doc:only-child img { width: auto; max-width: min(100%, calc(var(--hd, 95mm) * var(--r, 1))); min-width: min(100%, calc(var(--hd, 95mm) * var(--r, 1))); margin: 0 auto; } .pdocs figcaption { font-size: 11pt; color: #222; margin-top: 1mm; }
 .pex .ql li { margin-bottom: 1.8mm; } .pex .aide { border: .3mm dashed #333; }
 /* Marges de la feuille : dans .ppage. Avec @page à 0, le navigateur n'imprime ni titre, ni adresse, ni date, ni numéro de page. */
 @page { size: A4 portrait; margin: 0; }
-.ppage { width: 210mm; padding: 12mm 13mm 0; } .ppage + .ppage { break-before: page; } .ppage > .pex:first-child { border-top: 0; padding-top: 0; } .ppage > h2 { font: 700 14pt/1.3 'Andika', sans-serif; margin-bottom: 4mm; }
+.ppage { width: 210mm; padding: 12mm 13mm 0; } .ppage + .ppage { break-before: page; } .ppage > .pex:first-child { border-top: 0; padding-top: 0; } .ppage:not(.longue) > .pex:last-child { padding-bottom: 0; } .ppage > h2 { font: 700 14pt/1.3 'Andika', sans-serif; margin-bottom: 4mm; }
 .ppage.longue { padding-bottom: 12mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .pseyes { margin-top: 4mm; outline: .25mm solid #7d84c4; overflow: hidden; } .pseyes svg { width: 184mm; height: 100%; }
 @media print { body { background: #fff; } main, #toast, #projection, #cadres, dialog, .skip { display: none !important; } #papier, #papier[hidden] { display: block !important; position: static; width: 210mm; margin: 0; } }

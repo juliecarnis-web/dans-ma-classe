@@ -4,6 +4,7 @@ import { MAX, vide, codeActuel, MOMENTS, nettoyerJour, coderJour, decoderJour, e
 import { Cadre, actualiser, estOuvert, exercicesDe, exercice, deverrouiller, refermer, verrouillerTout } from './pont.js';
 import { chapitresOk, reglagesOk, esc } from './valide.js';
 import * as T from './trousseau.js';
+import { pourExercice, MAXI } from './lignes.js';
 import { projeter } from './projection.js';
 import { preparer, imprimer } from './papier.js';
 
@@ -21,10 +22,10 @@ let menu = jour.matin; // la demi-journée en cours de réglage
 for (const a of APPLIS) { const c = lire(`chap:${a.id}`, null); if (chapitresOk(c?.chapitres)) Object.assign(a, { chapitres: c.chapitres.map(([id, t]) => [codeActuel(a.id, id), t]), pont: c.pont === true, protege: c.protege === true, projection: c.projection === true, reelle: c.reelle === true, reglable: c.reglable === true }); }
 
 const SECTIONS = {
-  e: { titre: 'Évaluations', aide: 'De 1 à 7 exercices : à imprimer, et à noter dans le cahier.', bouton: 'Ajouter des évaluations' },
+  e: { titre: 'Évaluations', aide: 'Autant d’exercices que vous voulez : à imprimer, et à noter dans le cahier.', bouton: 'Ajouter des évaluations' },
   m: { titre: 'Modelage', aide: 'Un exercice à côté d’une page de cahier, pour montrer comment faire.', bouton: 'Choisir l’exercice' },
   l: { titre: 'Leçon', aide: 'Le mode Apprendre complet, ouvert sur le chapitre.', bouton: 'Choisir la leçon' },
-  x: { titre: 'Entraînements', aide: 'De 1 à 10 : « En classe » sur l’ardoise, ou un exercice de l’espace enseignant.', bouton: 'Ajouter des entraînements' },
+  x: { titre: 'Entraînements', aide: 'Autant que vous voulez : « En classe » sur l’ardoise, ou un exercice de l’espace enseignant.', bouton: 'Ajouter des entraînements' },
 };
 const chapitre = (i) => appliDe(i.a).chapitres?.find(([id]) => id === i.c)?.[1] ?? `chapitre ${i.c}`;
 const titre = (i) => `${appliDe(i.a).nom} · ${chapitre(i)}${i.n ? ` · n° ${i.n}` : ''}`;
@@ -56,7 +57,7 @@ function dessinerDemi(d) {
       return `<li style="${teinte(a)}"><img src="${a.logo}" alt=""><span class="quoi"><b>${esc(a.nom)}${i.n ? ` <span class="no">${esc(i.n)}</span>` : ''}</b><small>${esc(chapitre(i))}${s === 'x' ? ` · ${i.t === 'c' ? 'En classe' : 'Espace enseignant'}` : ''}</small>${i.r ? `<small class="regl">${esc(lireReglages(i.r)?.resume || 'Réglages choisis')}</small>` : ''}${perdu ? '<small class="perdu">Introuvable dans l’appli : à remplacer.</small>' : ''}</span>
         <span class="ordre">${i.t === 'c' && a.reglable ? `<button type="button" data-g="${k}" aria-label="Régler ${esc(titre(i))}" title="Activité, niveaux, durée…">⚙</button>` : ''}${MAX[s] > 1 ? `<button type="button" data-m="-1" data-k="${k}" ${k ? '' : 'disabled'} aria-label="Monter ${esc(titre(i))}">↑</button><button type="button" data-m="1" data-k="${k}" ${k < l.length - 1 ? '' : 'disabled'} aria-label="Descendre ${esc(titre(i))}">↓</button>` : ''}<button type="button" data-x="${k}" aria-label="Retirer ${esc(titre(i))}">✕</button></span></li>`;
     }).join('');
-    const b = $('.ajout', z); b.hidden = l.length >= MAX[s] && MAX[s] > 1; b.textContent = MAX[s] === 1 && l.length ? 'Changer' : `+ ${SECTIONS[s].bouton}`;
+    const b = $('.ajout', z); b.textContent = MAX[s] === 1 && l.length ? 'Changer' : `+ ${SECTIONS[s].bouton}`;
     $$('[data-m]', z).forEach((x) => { x.onclick = () => { const k = Number(x.dataset.k), v = k + Number(x.dataset.m); [l[k], l[v]] = [l[v], l[k]]; change(); ($(`[data-m="${x.dataset.m}"][data-k="${v}"]:not(:disabled)`, z) ?? $('[data-m]:not(:disabled)', z))?.focus(); }; });
     $$('[data-g]', z).forEach((x) => { x.onclick = () => { ici(); const i = l[Number(x.dataset.g)]; regler(i, (r) => { if (r) i.r = r; else delete i.r; change(); }); }; });
     $$('[data-x]', z).forEach((x) => { x.onclick = () => { l.splice(Number(x.dataset.x), 1); change(); b.focus(); }; });
@@ -240,7 +241,7 @@ function choisir(s) {
   const ajouter = (i) => {
     if (MAX[s] === 1) { menu[s] = [i]; d.close(); change(); return; }
     const k = menu[s].findIndex((x) => x.a === i.a && x.c === i.c && x.n === i.n && x.t === i.t);
-    if (k >= 0) menu[s].splice(k, 1); else if (menu[s].length >= MAX[s]) { annonce(`${MAX[s]} au maximum.`); return; } else menu[s].push(i);
+    if (k >= 0) menu[s].splice(k, 1); else menu[s].push(i);
     change(); paint();
   };
   const pris = (i) => menu[s].some((x) => x.a === i.a && x.c === i.c && x.n === i.n && x.t === i.t);
@@ -255,14 +256,13 @@ function choisir(s) {
     }).join('')}</div>`).join('');
     else if (!P.c) corps = `<ul class="chaps">${a.chapitres.map(([id, t]) => { const i = { a: a.id, c: id }; return `<li><button type="button" data-c="${esc(id)}" ${s === 'l' ? `aria-pressed="${pris(i)}"` : ''}><b>${esc(id)}</b> ${esc(t)}</button></li>`; }).join('')}</ul>`;
     else corps = `${s === 'x' ? `<button type="button" class="btn grand" data-t="c">${a.reglable ? 'En classe : choisir l’activité, les niveaux…' : `${pris({ a: a.id, c: P.c, t: 'c' }) ? '✓ ' : ''}En classe : le mode TNI sur cette notion`}</button>${a.reglable ? `<p class="note dejac">${menu.x.filter((x) => x.a === a.id && x.c === P.c && x.t === 'c').map((x) => `✓ ${esc(lireReglages(x.r ?? '')?.resume || 'Réglages habituels de l’appli')}`).join('<br>') || 'QCM, niveaux, type d’exercices, nombre d’écrans, durée : tous les réglages de l’appli.'}</p>` : '<p class="note">Pour choisir ici l’activité et les niveaux, installez la dernière version du module dans cette appli.</p>'}<h3>Espace enseignant</h3>` : ''}<div id="exos"></div>`;
-    d.innerHTML = `<div class="dtete"><h2 id="choixt">${SECTIONS[s].titre} · ${DEMIS[Object.keys(DEMIS).find((x) => jour[x] === menu)].nom.toLowerCase()}</h2><button type="button" class="btn ${MAX[s] > 1 && menu[s].length ? '' : 'clair'}" data-f>${MAX[s] > 1 ? `Terminé (${menu[s].length}/${MAX[s]})` : 'Fermer'}</button></div>${fil}${corps}`;
+    d.innerHTML = `<div class="dtete"><h2 id="choixt">${SECTIONS[s].titre} · ${DEMIS[Object.keys(DEMIS).find((x) => jour[x] === menu)].nom.toLowerCase()}</h2><button type="button" class="btn ${MAX[s] > 1 && menu[s].length ? '' : 'clair'}" data-f>${MAX[s] > 1 ? `Terminé (${menu[s].length})` : 'Fermer'}</button></div>${fil}${corps}`;
     $('[data-f]', d).onclick = () => d.close();
     $$('[data-r]', d).forEach((b) => { b.onclick = () => { const r = Number(b.dataset.r); if (r < 1) P.a = null; if (r < 2) P.c = null; paint(); }; });
     $$('[data-a]', d).forEach((b) => { b.onclick = () => { P.a = b.dataset.a; paint(); }; });
     $$('[data-c]', d).forEach((b) => { b.onclick = () => { if (s === 'l') { ajouter({ a: P.a, c: b.dataset.c }); return; } P.c = b.dataset.c; paint(); }; });
     const t = $('[data-t]', d); if (t) t.onclick = () => {
       if (!a.reglable) { ajouter({ a: P.a, c: P.c, t: 'c' }); return; }
-      if (menu.x.length >= MAX.x) { annonce(`${MAX.x} au maximum.`); return; }
       regler({ a: P.a, c: P.c, t: 'c' }, (r) => { menu.x.push({ a: P.a, c: P.c, t: 'c', ...(r ? { r } : {}) }); change(); paint(); annonce('Ajouté au menu.'); });
     };
     const z = $('#exos', d); if (!z) return;
@@ -294,8 +294,10 @@ $(`#pdf${fin}`).onclick = () => {
     const b = $(`#pdf${fin}`), z = $('#papier'); b.disabled = true; annonce('Préparation du PDF…');
     try {
       const evals = await Promise.all(menu.e.map(async (i) => ({ ex: await exercice(i.a, i.n), matiere: appliDe(i.a).nom, chapitre: chapitre(i), reelle: appliDe(i.a).reelle })));
+      let rangs = null;
+      if ($(`#lignes${fin}`).checked) { annonce(''); rangs = await choisirLignes(menu.e.map((i, k) => ({ i, auto: pourExercice(i.a, evals[k].ex) }))); if (!rangs) { b.disabled = false; return; } annonce('Préparation du PDF…'); }
       z.hidden = false;
-      const longs = await preparer(z, evals, { seyes: $(`#lignes${fin}`).checked });
+      const longs = await preparer(z, evals, { rangs });
       z.hidden = true; // invisible à l'écran ; la feuille de style d'impression la montre
       const av = document.title; document.title = `Évaluations ${nom.toLowerCase()} ${new Date().toLocaleDateString('fr-FR').replaceAll('/', '-')}`;
       const imp = () => imprimer().then((ok) => { document.title = av; annonce(ok ? `Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ».${evals.some((e) => e.reelle) ? ' Pour mesurer les figures de géométrie, imprimez à 100 %.' : ''}` : 'L’impression est bloquée ici (aperçu de claude.ai). Elle marche sur votre site.'); });
@@ -306,6 +308,25 @@ $(`#pdf${fin}`).onclick = () => {
   if (p.every(estOuvert)) go(); else serrure(p, { suite: go });
 };
 $(`#vider${fin}`).onclick = () => { const av = jour[d]; jour[d] = vide(); change(); const z = $('#toast'); annonce(''); z.innerHTML = 'Menu vidé. <button type="button">Annuler</button>'; $('button', z).onclick = () => { jour[d] = av; change(); z.classList.remove('on'); }; };
+}
+/** Combien de lignes de Seyès sous chaque évaluation ? Proposition du site, ajustée avec − et + ; les choix sont retenus (numéro d'exercice → nombre). */
+function choisirLignes(L) {
+  const d = $('#serrure'), choix = lire('lignes', {}) ?? {}, cle = ({ i }) => `${i.a}.${i.n}`;
+  const val = L.map((x) => { const v = choix[cle(x)]; return Number.isInteger(v) && v >= 0 && v <= MAXI ? v : x.auto; });
+  return new Promise((ok) => {
+    let rep = null;
+    const mot = (n) => (n ? `${n} ligne${n > 1 ? 's' : ''}` : 'aucune');
+    d.innerHTML = `<div class="dtete"><h2 id="serrt">Lignes pour écrire</h2><button type="button" class="btn clair" data-f>Annuler</button></div><p class="note">Nombre de lignes de Seyès sous chaque exercice. Le site propose, vous ajustez : vos choix sont retenus.</p>
+      <ul class="nblignes">${L.map((x, k) => `<li style="${teinte(appliDe(x.i.a))}"><span class="quoi"><b>${esc(appliDe(x.i.a).nom)} <span class="no">${esc(x.i.n)}</span></b><small>${esc(chapitre(x.i))}</small></span><button type="button" class="btn clair" data-k="${k}" data-d="-1" aria-label="Une ligne de moins, ${esc(titre(x.i))}">−</button><output aria-live="polite">${mot(val[k])}</output><button type="button" class="btn clair" data-k="${k}" data-d="1" aria-label="Une ligne de plus, ${esc(titre(x.i))}">+</button></li>`).join('')}</ul>
+      <div class="actions"><button type="button" class="btn" data-o>Préparer le PDF</button><button type="button" class="lien" data-r>Revenir aux propositions</button></div>`;
+    const montre = () => $$('output', d).forEach((o, k) => { o.textContent = mot(val[k]); });
+    $$('[data-d]', d).forEach((b) => { b.onclick = () => { const k = Number(b.dataset.k); val[k] = Math.max(0, Math.min(MAXI, val[k] + Number(b.dataset.d))); montre(); }; });
+    $('[data-r]', d).onclick = () => { L.forEach((x, k) => { val[k] = x.auto; }); montre(); };
+    $('[data-f]', d).onclick = () => d.close();
+    $('[data-o]', d).onclick = () => { L.forEach((x, k) => { if (val[k] === x.auto) delete choix[cle(x)]; else choix[cle(x)] = val[k]; }); ecrire('lignes', choix); rep = val; d.close(); };
+    d.addEventListener('close', () => ok(rep), { once: true });
+    d.showModal(); $('[data-o]', d).focus();
+  });
 }
 function avertir(longs, oui, non) {
   const d = $('#serrure'), s = longs.length > 1;
