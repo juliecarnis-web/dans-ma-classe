@@ -24,7 +24,7 @@ async function sceller() {
 export const ouvert = () => mots !== null;
 export const connait = (id) => mots !== null && Object.hasOwn(mots, id);
 export const motDe = (id) => (connait(id) ? mots[id] : '');
-export const nombre = () => (mots ? Object.keys(mots).length : 0);
+export const cles = () => Object.keys(mots ?? {});
 export const assezLong = (mdp) => net(mdp).length >= MINI;
 /** Nouveau trousseau. Renvoie le bloc à enregistrer. */
 export async function creer(mdp, premiers = {}) {

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""« En classe » avec ses réglages, dans les 13 applis : HISTOIRE=… APPLIS=… python3 tests/reglages.py [captures]
+"""« En classe » avec ses réglages, dans les 13 applis : ESSAI=… python3 tests/reglages.py [captures]
 Pour chaque activité proposée par l'appli : réglages choisis dans le menu, retrouvés à la projection, par le lien, puis modifiés pendant la séance."""
 import os, sys, tempfile, pathlib
 from playwright.sync_api import sync_playwright
-from serveur import DMC, HOTES, sert
+from serveur import DMC, HOTES, sert, lancer
 CAP = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()); CAP.mkdir(exist_ok=True); SEUL = os.environ['SEUL'].split(',') if os.environ.get('SEUL') else list(HOTES)
 W, H = (int(x) for x in os.environ.get('TAILLE', '1280x720').split('x')); ok, rates = 0, []
 def t(c, m):
@@ -12,7 +12,7 @@ def t(c, m):
     else: rates.append(m); print('✗', m, flush=True)
 ACT = '#app .chip[data-g="mode"], #app .chip[data-act], #app .field .chip[data-mode="pose"], #app .field .chip[data-mode="qcm"]'
 with sync_playwright() as pw:
-    b = pw.chromium.launch()
+    b = lancer(pw)
     for a in SEUL:
         c = b.new_context(viewport={'width': W, 'height': H}, locale='fr-FR', permissions=['clipboard-read', 'clipboard-write']); c.route('**/*', sert); p = c.new_page(); E = []
         p.on('pageerror', lambda e: E.append(str(e))); p.on('console', lambda m: m.type == 'error' and 'net::' not in m.text and E.append(m.text[:200]))

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Parcours complet dans un vrai navigateur, aux vraies adresses (voir serveur.py).
-HISTOIRE=dossier de l'appli Histoire, MDP=mot de passe de son coffre : python3 tests/e2e.py [dossier des captures]"""
+Avant : node tests/exercices-essai.mjs <essai/cycle3>, puis chiffrer le site d'essai.
+ESSAI=essai/cycle3 MDP=mot de passe de test : python3 tests/e2e.py [captures]. TAILLES=1920x1080,1280x720 pour n'essayer que ces écrans."""
 import os, re, sys, json, subprocess, tempfile, pathlib
 from playwright.sync_api import sync_playwright, expect
-from serveur import DMC, sert
-MDP = os.environ.get('MDP', 'apercu-histoire-cm2'); CAP = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()); CAP.mkdir(exist_ok=True)
+from serveur import DMC, SITE, MDP, sert, lancer
+TAILLES = [tuple(int(x) for x in t.split('x')) for t in os.environ.get('TAILLES', '1920x1080,1366x768,1280x720,1024x768,820x1180').split(',')]
+CAP = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()); CAP.mkdir(exist_ok=True)
 ok, rates, erreurs = 0, [], []
 def t(c, m):
     global ok
@@ -23,11 +25,12 @@ DEFILE = """() => { const z = document.querySelector('#projection'); const n = [
 QMIN = "() => Math.min(...[...document.querySelectorAll('.quest .q')].map(e => parseFloat(getComputedStyle(e).fontSize)))"
 MIN = "() => Math.min(...[...document.querySelectorAll('.scene .q, .scene .cons, .scene .corr, .scene figcaption')].map(e => parseFloat(getComputedStyle(e).fontSize)))"
 with sync_playwright() as pw:
-    b = pw.chromium.launch(); c, p = neuf(b); c.grant_permissions(['clipboard-read', 'clipboard-write'], origin=DMC)
+    b = lancer(pw); c, p = neuf(b); c.grant_permissions(['clipboard-read', 'clipboard-write'], origin=DMC)
     p.goto(DMC); pret(p)
     # ── Composer
     p.click('[data-sec=e] .ajout'); expect(p.locator('#choix [data-a=histoire]')).to_be_enabled()
-    t(p.locator('#choix [data-a=emc]').is_disabled(), 'appli sans espace enseignant : indisponible pour une évaluation')
+    t(p.locator('#choix [data-a]').count() == 13 and p.locator('#choix [data-a=dictees]').count() == 0, 'les 13 applis ouvertes ; les « Bientôt » sont cachées')
+    t(p.locator('#choix h3').all_inner_texts() == ['Français', 'Mathématiques', 'Matières à faible horaire'], 'matières rangées comme dans le site unique')
     p.click('#choix [data-a=histoire]'); t(p.locator('#choix [data-c]').count() == 8, '8 chapitres reçus d’Histoire'); p.click('#choix [data-c="01"]')
     t(p.locator('#exos [data-n]').count() == 0, 'exercices invisibles sans mot de passe')
     ouvrir(p, '#choix', 'mauvais-mot-de-passe'); expect(p.locator('#choix .cmsg')).to_contain_text('incorrect', timeout=20000); t(True, 'mauvais mot de passe : message')
@@ -66,7 +69,7 @@ with sync_playwright() as pw:
     p.uncheck('#lignes')
     p.pdf(path=CAP / 'safari.pdf', width='744px', height='1085px'); t(len(subprocess.run(['pdftotext', CAP / 'safari.pdf', '-'], capture_output=True, text=True).stdout.split('\f')) - 1 == len(S), 'page réduite (imprimante) : ni feuille blanche, ni en-tête seul')
     # ── Projection au TNI, trois tailles d'écran
-    for w, h in [(1920, 1080), (1366, 768), (1280, 720), (1024, 768), (820, 1180)]:
+    for w, h in TAILLES:
         p.wait_for_function('!document.fullscreenElement'); p.wait_for_timeout(300); p.set_viewport_size({'width': w, 'height': h}); N = f'{w}×{h}'
         p.click('#projeter'); p.wait_for_selector('.cahier'); p.wait_for_timeout(300)
         t(p.evaluate(DEFILE) == [], f'{N} cahier sans défilement'); txt = p.locator('.cahier').text_content()
@@ -87,7 +90,7 @@ with sync_playwright() as pw:
             bb = p.locator('.feuillet canvas').bounding_box()
             def trait(y, y2=None):
                 p.mouse.move(bb['x'] + 150, bb['y'] + y); p.mouse.down(); p.mouse.move(bb['x'] + 400, bb['y'] + (y2 or y), steps=12); p.mouse.up(); p.wait_for_timeout(60)
-            trait(150); n1 = p.evaluate(encre); t(n1[0] > 500 and n1[1] == 0, 'stylo bleu'); p.click('[data-c=rouge]'); trait(250); n2 = p.evaluate(encre); t(n2[1] > 500, 'stylo rouge')
+            trait(150); n1 = p.evaluate(encre); t(n1[0] > 500 and n1[1] == 0, 'stylo bleu'); p.click('#projection [data-c=rouge]'); trait(250); n2 = p.evaluate(encre); t(n2[1] > 500, 'stylo rouge')
             p.click('[data-w="épais"]'); trait(350); n3 = p.evaluate(encre); t(n3[0] - n2[0] > 1.5 * (n2[0] - n1[0]), 'épaisseur')
             p.click('[data-o=gomme]'); trait(150); t(p.evaluate(encre)[0] < n3[0] - 300, 'gomme'); p.click('[data-o=annuler]'); t(p.evaluate(encre) == n3, 'annuler')
             p.click('[data-o=effacer]'); t(p.evaluate(encre)[0] == 0, 'tout effacer'); p.click('[data-o=annuler]'); t(p.evaluate(encre) == n3, 'annuler « tout effacer »')
@@ -132,7 +135,7 @@ with sync_playwright() as pw:
     c, p = neuf(b, 1366, 768); p.goto(DMC + '/#m=e:histoire.00.01;x:histoire.00.p.00'); pret(p); TR = 'quatre mots sans rapport'; LS = "JSON.stringify({...localStorage})"
     p.click('#trousseau'); C = p.locator('#serrure input[type=password]'); C.nth(0).fill('court'); C.nth(1).fill('court'); p.click('#serrure .btn:has-text("Créer")'); expect(p.locator('#serrure .cmsg')).to_contain_text('Trop court')
     C.nth(0).fill(TR); C.nth(1).fill(TR + 'x'); p.click('#serrure .btn:has-text("Créer")'); expect(p.locator('#serrure .cmsg')).to_contain_text('différents')
-    C.nth(1).fill(TR); p.click('#serrure .btn:has-text("Créer")'); H = '#serrure [data-a=histoire]'; p.wait_for_selector(H); p.fill(f'{H} input', 'faux'); p.click(f'{H} .btn:not(.oeil)'); expect(p.locator(f'{H} .cmsg')).to_contain_text('incorrect', timeout=20000)
+    C.nth(1).fill(TR); p.click('#serrure .btn:has-text("Créer")'); H = '#serrure [data-a=site-cycle3]'; p.wait_for_selector(H); p.fill(f'{H} input', 'faux'); p.click(f'{H} .btn:not(.oeil)'); expect(p.locator(f'{H} .cmsg')).to_contain_text('incorrect', timeout=20000)
     p.fill(f'{H} input', MDP); p.click(f'{H} .btn:not(.oeil)'); expect(p.locator(H)).to_contain_text('✓', timeout=20000); s = p.evaluate(LS); t('trousseau' in s and MDP not in s and TR not in s, 'trousseau enregistré, illisible')
     with p.expect_download() as dl: p.click('#serrure [data-c]')
     dl.value.save_as(CAP / 'copie.json'); s = (CAP / 'copie.json').read_text(); t('bloc' in s and MDP not in s and TR not in s, 'copie chiffrée'); p.screenshot(path=CAP / 'trousseau.png')
@@ -157,10 +160,10 @@ with sync_playwright() as pw:
     p.keyboard.press('ArrowRight'); p.wait_for_selector('.mex .cle'); ouvrir(p, '.mex'); p.wait_for_selector('.mvue .q', timeout=20000); t(True, 'mot de passe demandé sur l’écran, puis exercice affiché'); p.click('#pap'); p.click('#pap'); p.click('#pap'); p.wait_for_selector('.quest .cons'); t(True, 'une seule fois par séance'); p.click('#pqu')
     p.reload(); pret(p); t(p.locator('.items li').count() == 8, 'menu mémorisé'); t('Déverrouiller (1)' in p.locator('#ouvrir').inner_text(), 'mot de passe oublié après actualisation')
     # ── Une page inconnue ne peut rien obtenir de l'appli
-    q = c.new_page(); c.route('https://pirate.example/**', lambda r: r.fulfill(content_type='text/html', body='<!DOCTYPE html><iframe src="https://histoire-cm2.vercel.app/?pont=1"></iframe>')); q.goto('https://pirate.example/'); q.wait_for_timeout(1500)
+    q = c.new_page(); c.route('https://pirate.example/**', lambda r: r.fulfill(content_type='text/html', body='<!DOCTYPE html><iframe src="' + SITE + '/cm2/histoire/?pont=1"></iframe>')); q.goto('https://pirate.example/'); q.wait_for_timeout(1500)
     rep = q.evaluate("""m => new Promise(ok => { const r = []; addEventListener('message', e => r.push(e.data)); const f = document.querySelector('iframe').contentWindow; f.postMessage({source: 'dans-ma-classe', v: 1, id: 1, type: 'bonjour'}, '*'); f.postMessage({source: 'dans-ma-classe', v: 1, id: 2, type: 'deverrouiller', mdp: m}, '*'); setTimeout(() => ok(r), 4000); })""", MDP); t(rep == [], 'origine inconnue : aucune réponse, même avec le bon mot de passe'); q.close()
     # ── L'appli ouverte normalement n'a pas changé
-    q = c.new_page(); q.on('pageerror', lambda e: erreurs.append(str(e))); q.goto('https://histoire-cm2.vercel.app/'); t(q.locator('.site-header').is_visible() and q.locator('.modes .mode').count() == 4 and 'in-pont' not in (q.locator('html').get_attribute('class') or ''), 'Histoire ouverte seule : inchangée'); c.close()
+    q = c.new_page(); q.on('pageerror', lambda e: erreurs.append(str(e))); q.goto(SITE + '/cm2/histoire/'); t(q.locator('.site-header').is_visible() and q.locator('.modes .mode').count() == 4 and 'in-pont' not in (q.locator('html').get_attribute('class') or ''), 'Histoire ouverte seule : inchangée'); c.close()
     # ── Téléphone
     c, p = neuf(b, 390, 800, has_touch=True, is_mobile=True); p.goto(lien); pret(p); L = "document.documentElement.scrollWidth <= innerWidth"; t(p.evaluate(L), 'mobile : pas de débordement'); p.screenshot(path=CAP / 'mobile.png', full_page=True)
     p.click('[data-sec=x] .ajout'); t(p.evaluate(L) and p.evaluate("document.querySelector('#choix').scrollWidth <= document.querySelector('#choix').clientWidth"), 'mobile : choix'); p.click('#choix [data-f]'); p.click('#projeter'); ouvrir(p); p.wait_for_selector('.cahier', timeout=20000); t(p.evaluate(L), 'mobile : cahier')

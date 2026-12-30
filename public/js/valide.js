@@ -1,8 +1,23 @@
 // Contrôle de forme de tout ce qui arrive des applis, et nettoyage du HTML (gras, exposants, listes, tableaux… seulement).
 const txt = (v, max) => typeof v === 'string' && v.length <= max;
+const COULEUR = /^#[0-9a-f]{6}$/i, CHEMIN = /^[a-z0-9_-]+(\/[a-z0-9_-]+)*\.(png|svg|webp|jpg)$/i, liste = (l, max, f) => Array.isArray(l) && l.length <= max && l.every((x) => !!x && typeof x === 'object' && f(x));
+/** catalogue.json d'un site (version 1). Les adresses sont relatives et simples : elles ne peuvent pas mener vers un autre site. */
+export const catalogueOk = (c) => !!c && typeof c === 'object' && c.v === 1 && /^[a-z0-9-]{1,30}$/.test(c.site) && txt(c.nom, 80) && typeof c.coffreCommun === 'boolean'
+  && liste(c.niveaux, 5, (n) => ['cp', 'ce1', 'ce2', 'cm1', 'cm2'].includes(n.id) && txt(n.nom, 20) && COULEUR.test(n.couleur)
+    && liste(n.matieres, 20, (m) => txt(m.nom, 80) && COULEUR.test(m.couleur)
+      && liste(m.applis, 40, (a) => txt(a.id, 40) && /^[a-z][a-z0-9-]*$/.test(a.id) && txt(a.nom, 80) && (a.logo === null || (txt(a.logo, 200) && CHEMIN.test(a.logo))) && (a.url === null || (txt(a.url, 200) && /^[a-z0-9-]+\/[a-z0-9-]+\/$/.test(a.url))))));
 export const chapitresOk = (c) => Array.isArray(c) && c.length > 0 && c.length <= 200
   && c.every((x) => Array.isArray(x) && x.length === 2 && txt(x[0], 12) && x[0].length > 0 && txt(x[1], 300));
 export const listeOk = (l) => Array.isArray(l) && l.length <= 2000 && l.every((x) => x && txt(x.n, 12) && x.n.length > 0 && txt(x.chapitre, 12) && txt(x.titre, 300));
+/** Adresse du module Missions d'un niveau, dans le catalogue : même règle que pour une appli. Douteuse ou absente : pas de missions, le reste du catalogue marche. */
+export const adresseMissions = (n) => (txt(n.missions, 200) && /^[a-z0-9-]+\/[a-z0-9-]+\/$/.test(n.missions) ? n.missions : '');
+const APPLI = /^[a-z][a-z0-9-]{0,39}$/, CODE = /^[A-Za-z0-9_-]{1,12}$/, couple = (x, etoile = false) => Array.isArray(x) && x.length === 2 && txt(x[0], 40) && APPLI.test(x[0]) && txt(x[1], 12) && (CODE.test(x[1]) || (etoile && x[1] === '*'));
+/** La liste des missions : identifiants, titres et phrases en texte simple (affichés comme du texte, jamais comme du HTML). */
+export const missionsOk = (l) => Array.isArray(l) && l.length <= 1000 && l.every((m) => m && txt(m.id, 40) && APPLI.test(m.id) && txt(m.titre, 200) && txt(m.type, 20) && /^[a-z]+$/.test(m.type)
+  && (m.chapitre === null || couple(m.chapitre)) && Array.isArray(m.avec) && m.avec.length <= 40 && m.avec.every((a) => txt(a, 40) && APPLI.test(a)) && (m.auChoix === null || (txt(m.auChoix, 40) && APPLI.test(m.auChoix)))
+  && Array.isArray(m.niveaux) && m.niveaux.length === 3 && m.niveaux.every((n) => n && txt(n.phrase, 1000) && [1, 2, 3].includes(n.seances) && Array.isArray(n.notions) && n.notions.length <= 60 && n.notions.every((x) => couple(x, true)))) && new Set(l.map((m) => m.id)).size === l.length;
+/** Changement fait au tableau dans une mission : { seance, niveaux }, ou null. */
+export const seanceOk = (d) => { const niveaux = [1, 2, 3].filter((k) => Array.isArray(d.niveaux) && d.niveaux.includes(k)); return [1, 2, 3].includes(d.seance) && niveaux.length ? { seance: d.seance, niveaux } : null; };
 export const exerciceOk = (e) => !!e && txt(e.n, 12) && txt(e.titre, 300) && txt(e.consigne, 5000)
   && Array.isArray(e.docs) && e.docs.length <= 12 && e.docs.every((d) => d && d.image instanceof Blob && /^image\/(jpeg|png|webp|gif)$/.test(d.image.type) && txt(d.legende, 5000) && txt(d.alt, 5000))
   && Array.isArray(e.blocs) && e.blocs.length <= 40 && e.blocs.every((b) => b && txt(b.titre, 2000) && Array.isArray(b.items) && b.items.length <= 100 && b.items.every((i) => i && txt(i.q, 20000) && txt(i.c, 20000)))

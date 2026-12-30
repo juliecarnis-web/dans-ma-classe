@@ -85,11 +85,11 @@ function oterCahier(x) {
     const w = document.createTreeWalker(r, 4); while (w.nextNode()) { const n = w.currentNode; if (/cahier/i.test(n.data) && !n.parentElement?.closest('figcaption, style, svg')) { const t = sansCahier(n.data); if (t !== n.data) n.data = t; } }
   }
 }
-/** evals : [{ ex, matiere, chapitre }]. rangs : lignes de Seyès sous chaque exercice (0 : aucune), ou null. Renvoie les numéros des évaluations plus longues qu'une page. */
-export async function preparer(zone, evals, { rangs = null } = {}) {
+/** evals : [{ ex, matiere, chapitre }]. rangs : lignes de Seyès sous chaque exercice (0 : aucune), ou null. niveau : écrit sur chaque feuille (rien pour une classe à un seul niveau). Renvoie les numéros des évaluations plus longues qu'une page. */
+export async function preparer(zone, evals, { rangs = null, niveau = '' } = {}) {
   const lig = (k) => rangs?.[k] ?? 0;
   const titre = ({ ex, matiere, chapitre }) => `<h2><span class="pno">${esc(ex.n)}</span><span>${esc(matiere)} : ${esc(chapitre)}</span></h2>`;
-  zone.innerHTML = `<div class="feuille"><header class="ptete"><img src="assets/logo.png" alt="" width="76" height="76"><div class="pnom"><span>Prénom : <i></i></span><span>Date : <i></i></span></div></header>
+  zone.innerHTML = `<div class="feuille"><header class="ptete"><img src="assets/logo.png" alt="" width="76" height="76">${niveau ? `<b class="pclasse">${esc(niveau)}</b>` : ''}<div class="pnom"><span>Prénom : <i></i></span><span>Date : <i></i></span></div></header>
     ${evals.map((e, k) => `<article class="pex" data-k="${k + 1}">${titre(e)}${e.ex.fiche ? '<div class="fiche"></div>' : `<p class="pcons">${propre(e.ex.consigne)}</p><div class="pdocs n${Math.min(3, e.ex.docs.length)}">${docsHtml(e.ex)}</div>${questionsHtml(e.ex)}${aideHtml(e.ex)}`}</article>`).join('')}</div>`;
   // Fiches dessinées par les applis : agrandies pour que le texte atteigne 14 pt (sauf figures en taille réelle).
   zone.querySelectorAll('.pex').forEach((x, k) => { const f = x.querySelector('.fiche'); if (f) { const { fiche } = evals[k].ex; x.fz = poser(f, fiche); sansColonnes(x.fz); x.zmax = evals[k].reelle ? 1 : Math.max(1, 14 * 96 / 72 / corps(x.fz)); grossir(x.fz, x.zmax); } });
@@ -155,12 +155,20 @@ export async function preparer(zone, evals, { rangs = null } = {}) {
   feuille.classList.add('pages');
   feuille.replaceChildren(...pages.map((p, k) => {
     const s = document.createElement('section'); s.className = `ppage${p.long ? ' longue' : ''}`;
-    if (!k) s.append(entete);
+    if (!k) s.append(entete); else if (niveau) s.dataset.niv = niveau;
     if (p.cahier) { const t = document.createElement('h2'); t.innerHTML = `<span class="pno">${esc(evals[p.cahier - 1].ex.n)}</span><span>${esc(evals[p.cahier - 1].matiere)} : ma réponse</span>`; s.append(t, cahier(Math.min(lig(p.cahier - 1), Math.floor((PAGE - 14) / C)))); return s; }
     p.arts.forEach((x) => { s.append(x); if (x.rangs) x.append(cahier(x.rangs)); });
     return s;
   }));
   return longs;
+}
+/** Feuilles de mission : une page A4 chacune, avec le niveau de classe et la place du nom de l'équipe. L : [{ fiche, classe }]. */
+export async function preparerMissions(zone, L) {
+  zone.innerHTML = `<div class="feuille pages">${L.map(({ classe }) => `<section class="ppage"><header class="ptete"><img src="assets/logo.png" alt="" width="76" height="76"><b class="pclasse">${esc(classe)}</b><div class="pnom"><span>Équipe : <i></i></span><span>Date : <i></i></span></div></header><div class="fiche"></div></section>`).join('')}</div>`;
+  const Z = [...zone.querySelectorAll('.fiche')].map((h, k) => poser(h, L[k].fiche));
+  await Promise.all([imagesPretes(zone), ...arrDocs(zone), document.fonts.ready]);
+  // Un peu plus grand s'il y a la place ; réduit s'il le faut, pour tenir sur une seule page.
+  Z.forEach((z) => { const p = z.getRootNode().host.closest('.ppage'); for (const k of [1.25, 1.15, 1.05, 1, .92, .84, .76, .68, .6]) { grossir(z, k); if (p.getBoundingClientRect().height <= (PAGE + 12) * MM && z.scrollWidth <= z.clientWidth + 1) break; } });
 }
 /** Ouvre la fenêtre d'impression. Renvoie false si le navigateur l'a refusée (aperçu de claude.ai). */
 export function imprimer() {

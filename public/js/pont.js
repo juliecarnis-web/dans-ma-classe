@@ -2,7 +2,7 @@
 //  - chaque message part à l'origine EXACTE de l'appli, jamais « * » ;
 //  - une réponse n'est lue que si elle vient du cadre attendu, de l'origine attendue, avec la forme attendue ;
 //  - le mot de passe est transmis puis oublié ; l'appli déverrouillée reste ouverte dans un cadre invisible jusqu'à la fermeture de l'onglet.
-import { chapitresOk, listeOk, exerciceOk, ficheOk, propreFiche } from './valide.js';
+import { chapitresOk, listeOk, missionsOk, seanceOk, exerciceOk, ficheOk, propreFiche } from './valide.js';
 
 const origine = (a) => new URL(a.url, location.href).origin;
 const adresse = (a, q) => { const u = new URL(a.url, location.href); u.search = q; return u.href; };
@@ -23,6 +23,7 @@ export class Cadre {
       if (d.type === 'fini') { this.onFini?.(); return; }
       if (d.type === 'plein') { this.onPlein?.(); return; }
       if (d.type === 'touche') { if (['avant', 'apres', 'quitter'].includes(d.touche)) this.onTouche?.(d.touche); return; }
+      if (d.type === 'seance') { const x = seanceOk(d); if (x) this.onSeance?.(x); return; }
       const p = this.attente.get(d.id);
       if (p && p.type === d.type) { this.attente.delete(d.id); clearTimeout(p.t); p.ok(d); }
     };
@@ -99,17 +100,22 @@ export function deverrouiller(a, mdp) {
 }
 async function essayer(a, mdp) {
   if (ouverts.has(a.id)) return '';
+  if (!a.url) return 'absent';
   const cadre = new Cadre(a, { titre: `Espace enseignant de ${a.nom}` });
   try {
     const b = await cadre.demander('bonjour', {}, 6000);
     if (!b.ok) throw new Error('muet');
     a.projection = b.projection === true; a.reelle = b.reelle === true;
     const r = await cadre.demander('deverrouiller', { mdp }, 60000);
-    if (r.ok && listeOk(r.exercices)) { ouverts.set(a.id, { cadre, exercices: r.exercices.map(({ n, chapitre, titre }) => ({ n, chapitre, titre })), cache: new Map() }); return ''; }
+    if (a.missions && r.ok && b.missions === true && missionsOk(r.missions)) { ouverts.set(a.id, { cadre, exercices: [], cache: new Map(), missions: r.missions.map(nette) }); return ''; }
+    if (!a.missions && r.ok && listeOk(r.exercices)) { ouverts.set(a.id, { cadre, exercices: r.exercices.map(({ n, chapitre, titre }) => ({ n, chapitre, titre })), cache: new Map() }); return ''; }
     cadre.fermer();
     return ['mdp', 'absent'].includes(r.raison) ? r.raison : 'reseau';
   } catch { cadre.fermer(); return 'muet'; }
 }
+/** Les missions d'un module ouvert : en mémoire seulement, jamais enregistrées. */
+const nette = ({ id, titre, type, chapitre, avec, auChoix, docAuChoix, niveaux }) => ({ id, titre, type, chapitre, avec, auChoix, docAuChoix: docAuChoix === true, niveaux: niveaux.map(({ phrase, seances, notions }) => ({ phrase, seances, notions })) });
+export const missionsDe = (id) => ouverts.get(id)?.missions ?? [];
 /** Referme une seule appli. */
 export function refermer(id) { const o = ouverts.get(id); if (!o) return; ouverts.delete(id); o.cadre.fermer(); }
 /** Un exercice complet, images comprises (gardé en mémoire). */
@@ -133,16 +139,31 @@ export function exercice(id, n) {
   return o.cache.get(n);
 }
 /** La projection de l'exercice par l'appli elle-même : son cadre invisible passe devant. Renvoie de quoi le ranger. */
-export async function montrer(id, n, crochets) {
+export const montrer = async (id, n, crochets) => (await devant(id, { n }, crochets)).cadre;
+/** La même chose pour une mission. Renvoie aussi doc, la version du document montrée aux élèves : à redonner à la reprise. */
+export async function montrerMission(id, { i, n, s, c, d }, crochets) {
+  const { cadre, r } = await devant(id, { mission: i, niveaux: n, seance: s, ...(c ? { chapitre: c } : {}), ...(d === undefined ? {} : { doc: d }) }, crochets);
+  return { cadre, doc: r.doc === 1 ? 1 : 0 };
+}
+/** Les feuilles d'une mission, dessinées par le module : une par niveau de la mission. Rien n'est gardé. */
+export async function feuilles(id, { i, n, c, d }) {
+  const o = ouverts.get(id); if (!o) throw new Error('verrou');
+  const r = await o.cadre.demander('feuille', { mission: i, niveaux: n, ...(c ? { chapitre: c } : {}), ...(d === undefined ? {} : { doc: d }) }, 30000);
+  if (!r.ok) throw new Error(['introuvable', 'chapitre'].includes(r.raison) ? 'introuvable' : 'erreur');
+  if (!Array.isArray(r.fiches) || r.fiches.length !== n.length || !r.fiches.every(ficheOk)) throw new Error('forme');
+  return r.fiches.map(({ html, css, police, taille, interligne, parents }) => ({ html: propreFiche(html, o.cadre.origine), css, police, taille, interligne, parents }));
+}
+const LIBRE = { onFini: null, onPlein: null, onTouche: null, onSeance: null, onPris: null };
+async function devant(id, demande, crochets) {
   const o = ouverts.get(id);
   if (!o) throw new Error('verrou');
-  const c = o.cadre; Object.assign(c, crochets);
-  const r = await c.demander('projeter', { n }, 30000);
-  if (!r.ok) throw new Error(r.raison === 'introuvable' ? 'introuvable' : 'erreur');
+  const c = o.cadre; c.onPris?.(); Object.assign(c, LIBRE, crochets); // un seul écran à la fois par cadre : le précédent est prévenu
+  const r = await c.demander('projeter', demande, 30000);
+  if (!r.ok) throw new Error(['introuvable', 'chapitre'].includes(r.raison) ? 'introuvable' : 'erreur');
   c.cacher(false);
-  return c;
+  return { cadre: c, r };
 }
-export function ranger(c) { c.cacher(true); Object.assign(c, { onFini: null, onPlein: null, onTouche: null }); c.f.classList.remove('devant'); c.f.style.cssText = ''; c.demander('ranger').catch(() => {}); }
+export function ranger(c) { c.cacher(true); Object.assign(c, LIBRE); c.f.classList.remove('devant'); c.f.style.cssText = ''; c.demander('ranger').catch(() => {}); }
 export function verrouillerTout() {
   for (const o of ouverts.values()) { for (const p of o.cache.values()) p.then((e) => e.docs.forEach((d) => URL.revokeObjectURL(d.url)), () => {}); o.cadre.fermer(); }
   ouverts.clear();
