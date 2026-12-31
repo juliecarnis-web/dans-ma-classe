@@ -1,5 +1,5 @@
 // Le menu du jour : des identifiants (appli, chapitre, exercice, mode), et les tâches que l'enseignante écrit elle-même. Jamais de contenu d'appli ni de mot de passe.
-//   e : évaluations (sans limite) · m : modelage (0 ou 1) · l : leçon (0 ou 1) · x : entraînements (sans limite)
+//   e : évaluations (sans limite) · p : test de positionnement (QCM et exercices, sans limite ; mêmes éléments que x) · m : modelage (0 ou 1) · l : leçon (0 ou 1) · x : entraînements (sans limite)
 //   a : l'appli et son niveau, « numeration@cm1 » (sans niveau : CM2) · g : 1 si l'élément est pour toute la classe, quel que soit le niveau de l'appli
 //   t (facultatif) : missions [{ v: 'cm2', i: 'edl-04', n: [1, 2, 3], s: 1 }] : niveau de classe, mission, niveaux de la mission (1 à 3), séance · g : 1 si elle est pour toute la classe
 //       c : chapitre au choix · d : version du document (0 ou 1) · k : ['edl', '04'], le chapitre de la mission, pour l'afficher avant le mot de passe. Jamais de titre ni de phrase.
@@ -19,7 +19,7 @@ const enBase = (t) => btoa(String.fromCharCode(...new TextEncoder().encode(t))).
 const deBase = (t) => { try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(t.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))); } catch { return ''; } };
 export const MAX_MISSIONS = 8; // par niveau de classe et par demi-journée
 /** Au plus, pour chaque niveau. */
-export const MAX = { e: Infinity, m: 1, l: 1, x: Infinity };
+export const MAX = { e: Infinity, p: Infinity, m: 1, l: 1, x: Infinity };
 export const PAR_CAHIER = 7; // évaluations par écran de cahier : au-delà, l'écriture serait trop petite pour être lue de loin
 const REGLAGES = /^[A-Za-z0-9_-]{4,8000}$/;
 /** Réglages ↔ texte court pour le menu et le lien. */
@@ -32,9 +32,13 @@ export const lieuMission = (i) => (i.g ? 'tous' : i.v);
 export const lieuDe = (i) => (i.g ? 'tous' : niveauDe(i.a));
 /** Ce moment est-il vécu ensemble ? Le choix de l'enseignante, sinon : oui dans un même cycle. */
 export const ensemble = (menu, s, classe) => (menu.k?.[s] ?? (memeCycle(classe) ? 1 : 0)) === 1;
-export const vide = () => ({ e: [], m: [], l: [], x: [] });
+export const vide = () => ({ e: [], p: [], m: [], l: [], x: [] });
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
-const avecEx = (s, i) => s === 'e' || s === 'm' || (s === 'x' && i.t === 'p');
+/** Parties dont les éléments ont un mode : « En classe » (c) ou exercice du manuel (p). */
+const aMode = (s) => s === 'x' || s === 'p';
+const avecEx = (s, i) => s === 'e' || s === 'm' || (aMode(s) && i.t === 'p');
+/** Réglages « QCM sur ce chapitre » : chaque appli ne prend que ceux qu'elle connaît (pont-prof.js). */
+export const reglagesQcm = (c, nb = 8) => { const qcm = { ids: [String(c)], count: nb }; return ecrireReglages({ p: { classCfg: { ...qcm, mode: 'qcm' }, classeAct: 'qcm', classeMode: 'qcm', classeQcm: { ...qcm, sorte: 'tout' } }, s: `QCM · ${nb} questions` }); };
 
 /** Décembre 2026 : dans Compréhension, les chapitres 01 à 08 sont devenus 0 à 7 (ceux du manuel). Les deux séries ne se recouvrent pas.
  *  Les menus enregistrés et les liens d'avant sont convertis à la lecture ; les autres applis ne sont pas concernées. */
@@ -92,9 +96,9 @@ export function nettoyer(brut, connues) {
     const a = normale(i?.a), g = i?.g === 1;
     if (!i || !(typeof connues === 'function' ? connues(a) : connues.includes(a)) || !ID.test(i.c ?? '')) continue;
     if (out[s].filter((x) => lieuDe(x) === lieuDe({ a, g })).length >= MAX[s]) continue;
-    if (s === 'x' && !['c', 'p'].includes(i.t)) continue;
+    if (aMode(s) && !['c', 'p'].includes(i.t)) continue;
     if (avecEx(s, i) && !ID.test(i.n ?? '')) continue;
-    const e = { a, ...(g ? { g: 1 } : {}), c: codeActuel(a, i.c), ...(avecEx(s, i) ? { n: i.n } : {}), ...(s === 'x' ? { t: i.t } : {}), ...(s === 'x' && i.t === 'c' && REGLAGES.test(i.r ?? '') && lireReglages(i.r) ? { r: reglagesActuels(a, i.r) } : {}) };
+    const e = { a, ...(g ? { g: 1 } : {}), c: codeActuel(a, i.c), ...(avecEx(s, i) ? { n: i.n } : {}), ...(aMode(s) ? { t: i.t } : {}), ...(aMode(s) && i.t === 'c' && REGLAGES.test(i.r ?? '') && lireReglages(i.r) ? { r: reglagesActuels(a, i.r) } : {}) };
     // Choisi avant ET après le changement : une seule fois suffit.
     const jumeau = out[s].find((x) => JSON.stringify(x) === JSON.stringify(e));
     if (jumeau && (e.c !== i.c || convertis.has(jumeau))) continue;
@@ -112,16 +116,16 @@ export function nettoyer(brut, connues) {
 const nomLien = (i) => (i.g ? `${baseDe(i.a)}@${niveauDe(i.a)}-tous` : i.a);
 /** Menu → « e:histoire.01.13,edl@cm1.2.21;m:…;k:l0 » (partie du lien après #m=). */
 export const coder = (menu) => [...Object.keys(MAX).filter((s) => menu[s].length)
-  .map((s) => `${s}:${menu[s].map((i) => [nomLien(i), i.c, ...(s === 'x' ? [i.t] : []), ...(avecEx(s, i) ? [i.n] : i.r ? [i.r] : [])].join('.')).join(',')}`), ...(menu.k ? [`k:${Object.entries(menu.k).map(([s, v]) => s + v).join(',')}`] : []), ...(menu.n?.length ? [`n:${menu.n.map((t) => `${t.v}.${enBase(t.x)}${t.f ? `.${t.f}` : ''}`).join(',')}`] : []), ...(menu.t?.length ? [`t:${menu.t.map(coderMission).join(',')}`] : [])].join(';');
+  .map((s) => `${s}:${menu[s].map((i) => [nomLien(i), i.c, ...(aMode(s) ? [i.t] : []), ...(avecEx(s, i) ? [i.n] : i.r ? [i.r] : [])].join('.')).join(',')}`), ...(menu.k ? [`k:${Object.entries(menu.k).map(([s, v]) => s + v).join(',')}`] : []), ...(menu.n?.length ? [`n:${menu.n.map((t) => `${t.v}.${enBase(t.x)}${t.f ? `.${t.f}` : ''}`).join(',')}`] : []), ...(menu.t?.length ? [`t:${menu.t.map(coderMission).join(',')}`] : [])].join(';');
 export function decoder(txt, connues) {
   const brut = vide();
   for (const part of String(txt).split(';')) {
     const [s, liste] = part.split(':');
-    if (s === 'k' && liste) brut.k = Object.fromEntries(liste.split(',').filter((x) => /^[emlx][01]$/.test(x)).map((x) => [x[0], Number(x[1])]));
+    if (s === 'k' && liste) brut.k = Object.fromEntries(liste.split(',').filter((x) => /^[epmlx][01]$/.test(x)).map((x) => [x[0], Number(x[1])]));
     if (s === 'n' && liste) brut.n = liste.split(',').map((x) => { const [v, t, f] = x.split('.'); return { v, x: deBase(t ?? ''), f }; });
     if (s === 't' && liste) brut.t = liste.split(',').map(decoderMission);
     if (!Object.hasOwn(MAX, s) || !liste) continue;
-    brut[s] = liste.split(',').map((x) => { const p = x.split('.'), g = /@[a-z0-9]+-tous$/.test(p[0]), a = g ? p[0].slice(0, -5) : p[0]; return { a, ...(g ? { g: 1 } : {}), c: p[1], ...(s === 'x' ? { t: p[2], n: p[3], r: p[3] } : { n: p[2] }) }; });
+    brut[s] = liste.split(',').map((x) => { const p = x.split('.'), g = /@[a-z0-9]+-tous$/.test(p[0]), a = g ? p[0].slice(0, -5) : p[0]; return { a, ...(g ? { g: 1 } : {}), c: p[1], ...(aMode(s) ? { t: p[2], n: p[3], r: p[3] } : { n: p[2] }) }; });
   }
   return nettoyer(brut, connues);
 }
@@ -147,10 +151,11 @@ export function pistes(menu, classe) {
 /** Les niveaux présents dans la journée. */
 export const niveauxDe = (jour) => new Set(Object.values(jour).flatMap((m) => Object.keys(MAX).flatMap((s) => m[s].map((i) => niveauDe(i.a))).concat((m.t ?? []).map((i) => i.v))));
 /** Applis du menu dont l'espace enseignant est nécessaire (dans l'ordre du menu). sections : « exl »… pour n'en regarder que certaines. */
-export const protegees = (menu, sections = 'emxt') => [...new Set([...sections].flatMap((s) => (s === 't' ? (menu.t ?? []).map((i) => cleMissions(i.v)) : menu[s].filter((i) => avecEx(s, i)).map((i) => i.a))))];
-/** Un écran par élément : le cahier (les évaluations, 7 par écran, et les tâches écrites sur le dernier), le modelage, la leçon, chaque entraînement, puis chaque mission. */
+export const protegees = (menu, sections = 'epmxt') => [...new Set([...sections].flatMap((s) => (s === 't' ? (menu.t ?? []).map((i) => cleMissions(i.v)) : (menu[s] ?? []).filter((i) => avecEx(s, i)).map((i) => i.a))))];
+/** Un écran par élément : le cahier (les évaluations, 7 par écran, et les tâches écrites sur le dernier), le test de positionnement, le modelage, la leçon, chaque entraînement, puis chaque mission. */
 export const ecrans = (menu) => [
   ...Array.from({ length: Math.ceil(menu.e.length / PAR_CAHIER) || (menu.n?.length ? 1 : 0) }, (_, k, n = Math.ceil(menu.e.length / PAR_CAHIER) || 1) => ({ type: 'cahier', evals: menu.e.slice(k * PAR_CAHIER, (k + 1) * PAR_CAHIER), no: k + 1, sur: n })),
+  ...(menu.p ?? []).map((i) => ({ type: i.t === 'c' ? 'classe' : 'prof', test: true, i })),
   ...menu.m.map((i) => ({ type: 'modelage', i })),
   ...menu.l.map((i) => ({ type: 'apprendre', i })),
   ...menu.x.map((i) => ({ type: i.t === 'c' ? 'classe' : 'prof', i })),

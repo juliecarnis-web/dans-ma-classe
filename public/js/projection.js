@@ -8,7 +8,7 @@ import { cleMissions } from './niveaux.js';
 import { nomMission } from './missions.js';
 import { poser, grossir, corps, questions as unites } from './fiche.js';
 import { docsHtml, questionsHtml, aideHtml, nbQuestions, imagesPretes } from './rendu.js';
-import { pageCahier, dateFr, lignes, svg } from './seyes.js';
+import { pageCahier, dateFr, PAPIERS, svg } from './seyes.js';
 import { stylo, COULEURS, TRAITS } from './stylo.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -141,9 +141,9 @@ export function projeter(menu, depart, ctx) {
 /** Les écrans d'une piste (tout le menu, ou celui d'un niveau), l'un après l'autre dans sa zone. C : ce que les pistes partagent. */
 function creerPiste(p, C) {
   const { z, ctx, menu, outil } = C, liste = ecrans(p.menu), scenes = p.zone, notes = p.id ? (ctx.notes ??= {})[p.id] ??= {} : ctx.notes ??= {};
-  const etats = liste.map(() => ({ vu: 0, corr: false, encre: { actes: [] }, part: 50, rangs: 11, page: 0 }));
+  const etats = liste.map(() => ({ vu: 0, corr: false, encre: { actes: [] }, feuilles: [{ actes: [], papier: 'seyes' }], feuille: 0, part: 50, rangs: 11, page: 0 }));
   let i = -1, vue = null;
-  const nomDe = (e) => (e.type === 'cahier' ? `Évaluations du jour${e.sur > 1 ? ` (${e.no} / ${e.sur})` : ''}` : `${NOMS[e.type]} · ${e.type === 'mission' ? nomMission(e.i) : ctx.titre(e.i)}`);
+  const nomDe = (e) => (e.type === 'cahier' ? `Évaluations du jour${e.sur > 1 ? ` (${e.no} / ${e.sur})` : ''}` : `${e.test ? `Positionnement · ${e.type === 'classe' ? 'QCM' : 'Exercice'}` : NOMS[e.type]} · ${e.type === 'mission' ? nomMission(e.i) : ctx.titre(e.i)}`);
   /** Largeur et hauteur dont dépend la taille des textes. */
   const dim = () => (C.plusieurs ? [scenes.clientWidth, scenes.clientHeight + 56] : [innerWidth, innerHeight]);
   const debout = () => (C.plusieurs ? scenes.clientHeight > scenes.clientWidth : innerHeight > innerWidth);
@@ -303,21 +303,36 @@ function creerPiste(p, C) {
     return v;
   }
 
-  // Modelage : l'exercice à gauche, un Seyès vierge à droite avec un stylo.
+  // Modelage : l'exercice à gauche, un cahier à droite avec un stylo. E.feuilles : les pages du cahier, chacune avec son papier et ses tracés.
   function modelage(s, it, E) {
     let ex = null, st = null, pages = [];
     s.innerHTML = `<div class="mod" style="--g:${E.part}%"><section class="mex"><p class="charge">Ouverture…</p></section><div class="poignee" role="separator" tabindex="0" aria-label="Largeur de l’exercice" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="70" aria-valuenow="${E.part}" title="Faire glisser pour partager l’écran"></div>
       <section class="mcah"><div class="stylo" role="toolbar" aria-label="Stylo">
         ${OUTILS}<span class="sep"></span>
-        <button type="button" class="btn clair" data-o="moins" aria-label="Carreaux plus petits" title="Carreaux plus petits">▦−</button><button type="button" class="btn clair" data-o="plus" aria-label="Carreaux plus grands" title="Carreaux plus grands">▦+</button></div>
+        <button type="button" class="btn clair" data-o="moins" aria-label="Carreaux plus petits" title="Carreaux plus petits">▦−</button><button type="button" class="btn clair" data-o="plus" aria-label="Carreaux plus grands" title="Carreaux plus grands">▦+</button><span class="sep"></span>
+        <label class="papier"><select title="Papier de cette page" class="champ" aria-label="Papier de cette page">${Object.entries(PAPIERS).map(([k, p]) => `<option value="${k}">${p.nom}</option>`).join('')}</select></label>
+        <span class="tourne" role="group" aria-label="Pages du cahier"><button type="button" class="btn clair" data-tp="-1" aria-label="Page précédente du cahier" title="Page précédente">◀</button><output aria-live="polite"></output><button type="button" class="btn" data-tp="1"></button></span></div>
         <div class="feuillet"><div class="fond"></div><canvas aria-label="Zone d’écriture"></canvas></div></section></div>`;
     const mod = $('.mod', s), mex = $('.mex', s), fe = $('.feuillet', s);
     const etatOutils = () => {
       etatStylo(s, E.encre);
       $('[data-o="moins"]', s).disabled = E.rangs >= 18; $('[data-o="plus"]', s).disabled = E.rangs <= 6;
+      const n = E.feuilles.length, der = E.feuille === n - 1, su = $('[data-tp="1"]', s);
+      $('.papier select', s).value = E.feuilles[E.feuille].papier; $('.tourne output', s).textContent = `${E.feuille + 1} / ${n}`; $('[data-tp="-1"]', s).disabled = !E.feuille;
+      su.textContent = der ? '+ Page' : '▶'; su.title = der ? 'Tourner la page : une page neuve' : 'Page suivante'; su.setAttribute('aria-label', der ? 'Tourner la page : une page neuve' : 'Page suivante du cahier'); su.disabled = der && n >= 30;
     };
     st = stylo($('canvas', s), E.encre, outil, etatOutils);
-    const papier = () => { const w = fe.clientWidth, h = fe.clientHeight; if (!w || !h) return; const mm = h / (E.rangs * 8); $('.fond', s).innerHTML = svg(w / mm, h / mm, lignes(w / mm, h / mm), 'vierge'); st.taille(w, h, mm); };
+    const papier = () => { const w = fe.clientWidth, h = fe.clientHeight; if (!w || !h) return; const mm = h / (E.rangs * 8); $('.fond', s).innerHTML = svg(w / mm, h / mm, PAPIERS[E.feuilles[E.feuille].papier].dessin(w / mm, h / mm), 'vierge'); st.taille(w, h, mm); };
+    /** Tourner la page : le stylo écrit toujours dans E.encre.actes, qui devient la liste de tracés de cette page. */
+    const tourner = (d) => {
+      const k = E.feuille + d; if (k < 0) return;
+      if (k === E.feuilles.length) E.feuilles.push({ actes: [], papier: E.feuilles[E.feuille].papier }); // une page neuve, avec le même papier
+      else if (d < 0 && E.feuille === E.feuilles.length - 1 && !E.encre.actes.length) E.feuilles.pop(); // une dernière page restée vide disparaît
+      E.feuille = k; E.encre.actes = E.feuilles[k].actes; papier(); etatOutils();
+    };
+    $$('[data-tp]', s).forEach((b) => { b.onclick = () => { tourner(Number(b.dataset.tp)); $('#pbarre', z).focus({ preventScroll: true }); }; });
+    $('.papier select', s).onchange = (e) => { E.feuilles[E.feuille].papier = e.target.value; papier(); $('#pbarre', z).focus({ preventScroll: true }); };
+    E.encre.actes = E.feuilles[E.feuille].actes;
     brancherStylo(s, () => st, etatOutils, (o) => { if (o === 'moins' || o === 'plus') { E.rangs += o === 'moins' ? 1 : -1; papier(); } });
 
     // Mise en page de l'exercice : tout sur une vue si c'est lisible, sinon des vues successives (jamais de défilement).

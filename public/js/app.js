@@ -2,10 +2,11 @@
 import { SITES } from './sites.js';
 import { APPLIS, appliDe, teinte, recevoir, charger, serrureDe, nomSerrure, matieresDe, niveauxOuverts, nomNiveau, couleurNiveau, moduleDe, modules } from './catalogue.js';
 import { NIVEAUX, idAppli, classeOk, niveauDe, baseDe, cleAppli } from './niveaux.js';
-import { MAX, MAX_TACHES, texteTache, lireForme, tache, vide, codeActuel, MOMENTS, nettoyerJour, coderJour, decoderJour, estVide, niveauxDe, lieuDe, lieuMission, MAX_MISSIONS, nettoyerCours, noterCours, suiteCours, reprendre, ensemble, protegees, ecrireReglages, lireReglages } from './menu.js';
+import { MAX, MAX_TACHES, reglagesQcm, texteTache, lireForme, tache, vide, codeActuel, MOMENTS, nettoyerJour, coderJour, decoderJour, estVide, niveauxDe, lieuDe, lieuMission, MAX_MISSIONS, nettoyerCours, noterCours, suiteCours, reprendre, ensemble, protegees, ecrireReglages, lireReglages } from './menu.js';
 import { Cadre, actualiser, estOuvert, exercicesDe, exercice, feuilles, deverrouiller, refermer, verrouillerTout } from './pont.js';
 import { chapitresOk, reglagesOk, esc } from './valide.js';
 import * as T from './trousseau.js';
+import * as M from './memoire.js';
 import { pourExercice, MAXI } from './lignes.js';
 import { projeter } from './projection.js';
 import { outilsTache, styleTache } from './taches.js';
@@ -34,13 +35,15 @@ souvenirs();
 
 const SECTIONS = {
   e: { titre: 'Évaluations', aide: 'Autant d’exercices que vous voulez : à imprimer, et à noter dans le cahier.', bouton: 'Ajouter des évaluations' },
+  p: { titre: 'Test de positionnement', aide: 'Avant de commencer un chapitre : un QCM, puis un exercice du manuel.', bouton: 'Composer le test' },
   m: { titre: 'Modelage', aide: 'Un exercice à côté d’une page de cahier, pour montrer comment faire.', bouton: 'Choisir l’exercice' },
   l: { titre: 'Leçon', aide: 'Le mode Apprendre complet, ouvert sur le chapitre.', bouton: 'Choisir la leçon' },
   x: { titre: 'Entraînements', aide: 'Autant que vous voulez : « En classe » sur l’ardoise, ou un exercice de l’espace enseignant.', bouton: 'Ajouter des entraînements' },
 };
-// Plusieurs niveaux : ce que veut dire « ensemble » (1) ou « chacun son rythme » (0). Pour les évaluations et les entraînements, ensemble = le même chapitre, avec les exercices de chaque niveau.
+// Plusieurs niveaux : ce que veut dire « ensemble » (1) ou « chacun son rythme » (0). Pour les évaluations, le positionnement et les entraînements, ensemble = le même chapitre, avec les exercices de chaque niveau.
 const RYTHMES = {
   e: ['Chaque niveau a son chapitre et ses exercices.', 'Le même chapitre pour tous ; chaque niveau a ses propres exercices.'],
+  p: ['Chaque niveau a son test, sur son chapitre.', 'Le même chapitre pour tous ; chaque niveau a son QCM et ses exercices.'],
   m: ['Chaque niveau a son modelage, à son moment.', 'Toute la classe en même temps : un exercice pour tous, ou un par niveau.'],
   l: ['Chaque niveau a sa leçon, à son moment.', 'Toute la classe en même temps : une leçon pour tous, ou une par niveau.'],
   x: ['Chaque niveau s’entraîne sur son chapitre, à son rythme.', 'Le même chapitre pour tous ; chaque niveau a ses propres entraînements.'],
@@ -108,7 +111,7 @@ function dessinerMissions(d) {
   z.hidden = !L.length && !niv.length; if (z.hidden) { z.innerHTML = ''; return; }
   const voisins = (k) => L.map((_, j) => j).filter((j) => lieuMission(L[j]) === lieuMission(L[k])), marque = (i) => (classe.length > 1 || i.v !== classe[0] ? (i.g ? 'var(--nuit)' : couleurNiveau(i.v)) : '');
   const cartes = (ok, sans) => `<ol class="items">${L.map((i, k) => (ok(i) ? carteMission(i, k, { V: voisins(k), marque: sans ? '' : marque(i), classe: classe.includes(i.v) }) : '')).join('')}</ol>`, place = (v) => L.filter((i) => lieuMission(i) === v).length < MAX_MISSIONS;
-  const h = `<h3 id="h-t${fin}"><span class="num" aria-hidden="true">5</span> Missions</h3><p class="note">Facultatif : une tâche complexe, en équipe, sur deux ou trois séances.</p>${classe.length > 1 ? `<div class="multi">
+  const h = `<h3 id="h-t${fin}"><span class="num" aria-hidden="true">6</span> Missions</h3><p class="note">Facultatif : une tâche complexe, en équipe, sur deux ou trois séances.</p>${classe.length > 1 ? `<div class="multi">
     <div class="colonnes">${classe.map((v) => `<div class="colonne" data-n="${v}"><h4><span class="niv" style="--n:${couleurNiveau(v)}">${esc(nomNiveau(v))}</span></h4>${cartes((i) => lieuMission(i) === v, true)}${!moduleDe(v) ? `<p class="note">Pas encore de missions en ${esc(nomNiveau(v))}.</p>` : place(v) ? `<button type="button" class="btn clair" data-v="${v}" style="border-color:${couleurNiveau(v)}" aria-label="Ajouter une mission, ${esc(nomNiveau(v))}">+ Ajouter une mission</button>` : ''}</div>`).join('')}</div>
     <div class="mtous"><b>Pour toute la classe</b>${cartes((i) => i.g, true)}${niv.length && place('tous') ? '<button type="button" class="btn clair" data-v="tous">+ Une mission pour toute la classe</button>' : ''}</div>${L.some((i) => !i.g && !classe.includes(i.v)) ? cartes((i) => !i.g && !classe.includes(i.v)) : ''}</div>` : `${cartes(() => true)}
     <div class="actions">${niv.filter(place).map((v) => `<button type="button" class="btn clair" data-v="${v}">+ Ajouter une mission</button>`).join('')}</div>`}`;
@@ -138,7 +141,7 @@ function dessinerDemi(d) {
     const voisins = (k) => l.map((_, j) => j).filter((j) => !plusieurs || lieuDe(l[j]) === lieuDe(l[k]));
     const carte = (k, nu = false) => {
       const i = l[k], V = voisins(k), a = appliDe(i.a), perdu = (!a.url && APPLIS.length) || (a.etat === 'pret' && !a.chapitres.some(([id]) => id === i.c)) || (i.n && estOuvert(i.a) && !exercicesDe(i.a).some((e) => e.n === i.n));
-      return `<li style="${teinte(a)}"><img src="${esc(a.logo)}" alt=""><span class="quoi"><b>${!nu && marque(i) ? `<span class="niv" style="--n:${i.g ? 'var(--nuit)' : couleurNiveau(a.niveau)}">${esc(marque(i))}</span>` : ''}${esc(a.nom)}${i.n ? ` <span class="no">${esc(i.n)}</span>` : ''}</b><small>${esc(chapitre(i))}${s === 'x' ? ` · ${i.t === 'c' ? 'En classe' : 'Espace enseignant'}` : ''}</small>${i.r ? `<small class="regl">${esc(lireReglages(i.r)?.resume || 'Réglages choisis')}</small>` : ''}${perdu ? '<small class="perdu">Introuvable dans l’appli : à remplacer.</small>' : ''}</span>
+      return `<li style="${teinte(a)}"><img src="${esc(a.logo)}" alt=""><span class="quoi"><b>${!nu && marque(i) ? `<span class="niv" style="--n:${i.g ? 'var(--nuit)' : couleurNiveau(a.niveau)}">${esc(marque(i))}</span>` : ''}${esc(a.nom)}${i.n ? ` <span class="no">${esc(i.n)}</span>` : ''}</b><small>${esc(chapitre(i))}${s === 'x' ? ` · ${i.t === 'c' ? 'En classe' : 'Espace enseignant'}` : s === 'p' ? ` · ${i.t === 'c' ? 'QCM' : 'Exercice du manuel'}` : ''}</small>${i.r ? `<small class="regl">${esc(lireReglages(i.r)?.resume || 'Réglages choisis')}</small>` : ''}${perdu ? '<small class="perdu">Introuvable dans l’appli : à remplacer.</small>' : ''}</span>
         <span class="ordre">${i.t === 'c' && a.reglable ? `<button type="button" data-g="${k}" aria-label="Régler ${esc(titre(i))}" title="Activité, niveaux, durée…">⚙</button>` : ''}${MAX[s] > 1 ? `<button type="button" data-m="-1" data-k="${k}" ${V[0] !== k ? '' : 'disabled'} aria-label="Monter ${esc(titre(i))}">↑</button><button type="button" data-m="1" data-k="${k}" ${V.at(-1) !== k ? '' : 'disabled'} aria-label="Descendre ${esc(titre(i))}">↓</button>` : ''}<button type="button" data-x="${k}" aria-label="Retirer ${esc(titre(i))}">✕</button></span></li>`;
     };
     // Tâches écrites par l'enseignante, seulement dans la partie Évaluations : elles iront dans le cahier du jour.
@@ -181,7 +184,7 @@ function dessinerDemi(d) {
     $$('[data-x]', z).forEach((x) => { x.onclick = () => { const n = x.closest('[data-n]')?.dataset.n; l.splice(Number(x.dataset.x), 1); change(); (n ? $(`[data-n="${n}"] .ajoutn`, z) : plusieurs ? $('.pourtous, .ajoutn', z) : b)?.focus(); }; });
   }
   const nt = menu.n?.length ?? 0, nm = menu.t?.length ?? 0, n = Object.keys(MAX).reduce((t, s) => t + menu[s].length, nt + nm), par = (v) => Object.keys(MAX).reduce((t, s) => t + menu[s].filter((i) => lieuDe(i) === v).length, (menu.n ?? []).filter((t) => t.v === v).length + (menu.t ?? []).filter((t) => lieuMission(t) === v).length);
-  $(`#resume${fin}`).textContent = !n ? 'Encore vide. Commencez par la partie 1, ou par celle que vous voulez.' : plusieurs ? `${[...classe.map((v) => [nomNiveau(v), par(v)]), ['toute la classe', par('tous')]].filter(([, k]) => k).map(([t, k]) => `${t} : ${k}`).join(', ') || `${n} élément${n > 1 ? 's' : ''} d’autres niveaux`}.` : `${n} élément${n > 1 ? 's' : ''} : ${Object.keys(SECTIONS).filter((s) => menu[s].length).map((s) => `${menu[s].length} ${SECTIONS[s].titre.toLowerCase().replace(/s$/, menu[s].length > 1 ? 's' : '')}`).concat(nt ? [`${nt} tâche${nt > 1 ? 's' : ''}`] : [], nm ? [`${nm} mission${nm > 1 ? 's' : ''}`] : []).join(', ')}.`;
+  $(`#resume${fin}`).textContent = !n ? 'Encore vide. Commencez par la partie 1, ou par celle que vous voulez.' : plusieurs ? `${[...classe.map((v) => [nomNiveau(v), par(v)]), ['toute la classe', par('tous')]].filter(([, k]) => k).map(([t, k]) => `${t} : ${k}`).join(', ') || `${n} élément${n > 1 ? 's' : ''} d’autres niveaux`}.` : `${n} élément${n > 1 ? 's' : ''} : ${Object.keys(SECTIONS).filter((s) => menu[s].length).map((s) => `${menu[s].length} ${s === 'p' ? 'dans le test' : SECTIONS[s].titre.toLowerCase().replace(/s$/, menu[s].length > 1 ? 's' : '')}`).concat(nt ? [`${nt} tâche${nt > 1 ? 's' : ''}`] : [], nm ? [`${nm} mission${nm > 1 ? 's' : ''}`] : []).join(', ')}.`;
   $(`#projeter${fin}`).disabled = $(`#vider${fin}`).hidden = !n; $(`#pdf${fin}`).disabled = pdfEnCours || !menu.e.length;
   boutonsFeuilles(menu, fin);
   const V = niveauxPdf(menu), Z = $(`#pdfs${fin}`); $(`#pdf${fin}`).hidden = !(Z.hidden = !V.length); // un seul niveau : le même bouton qu'avant
@@ -199,17 +202,26 @@ function dessinerCommun() {
   $('#lien').disabled = !pleins.length; $('#lienvu').hidden = true;
   $('#quoilien').textContent = pleins.length ? `Le lien contient : ${pleins.map((d) => DEMIS[d].nom.toLowerCase()).join(' et ')}.` : 'Composez au moins un menu : le lien emportera le matin, l’après-midi, ou les deux.';
   const p = [...new Set(Object.values(jour).flatMap((m) => aOuvrir(m)))], ouvertes = [...APPLIS, ...modules()].filter((a) => estOuvert(a.id)), fermees = new Set(p.filter((id) => !estOuvert(id)).map((id) => serrureDe(appliDe(id)))).size;
-  $('#cles').innerHTML = `${p.length ? `<button type="button" class="btn clair" id="ouvrir">${p.every(estOuvert) ? '🔓 Applis déverrouillées' : `🔒 Déverrouiller (${fermees})`}</button>` : ''}${ouvertes.length || T.ouvert() ? '<button type="button" class="lien" id="fermer">Tout verrouiller</button>' : ''}<button type="button" class="lien" id="trousseau">🔑 ${T.ouvert() ? `Mon trousseau (${T.cles().length - anciens().length})` : coffre() ? 'Ouvrir le trousseau' : 'Créer un trousseau'}</button>`;
+  $('#cles').innerHTML = `${p.length ? `<button type="button" class="btn clair" id="ouvrir">${p.every(estOuvert) ? '🔓 Applis déverrouillées' : `🔒 Déverrouiller (${fermees})`}</button>` : ''}${ouvertes.length || T.ouvert() || retenu() ? `<button type="button" class="lien" id="fermer">Tout verrouiller${retenu() ? ' et oublier' : ''}</button>` : ''}${retenu() ? '<span class="note">Mot de passe retenu sur cet ordinateur.</span>' : ''}<button type="button" class="lien" id="trousseau">🔑 ${T.ouvert() ? `Mon trousseau (${T.cles().length - anciens().length})` : coffre() ? 'Ouvrir le trousseau' : 'Créer un trousseau'}</button>`;
   $('#trousseau').onclick = panneauTrousseau;
   if (p.length) $('#ouvrir').onclick = () => serrure(p);
-  if ($('#fermer')) $('#fermer').onclick = () => { verrouillerTout(); T.fermer(); connus.clear(); $('#papier').innerHTML = ''; dessiner(); annonce('Espaces enseignants verrouillés.'); };
+  if ($('#fermer')) $('#fermer').onclick = () => { verrouillerTout(); T.fermer(); connus.clear(); oublierMemoire(); $('#papier').innerHTML = ''; dessiner(); annonce('Espaces enseignants verrouillés.'); };
 }
 
 // ───── Mots de passe : un par site (coffre commun), transmis à chacune de ses applis ; retenus seulement en mémoire, et dans le trousseau chiffré s'il existe
 const MSG = { mdp: 'Mot de passe incorrect. Vérifiez avec 👁, puis réessayez.', absent: 'Cette appli n’a pas encore d’espace enseignant en ligne.', reseau: 'Le contenu ne s’est pas ouvert (connexion ?). Réessayez.', muet: 'L’appli ne répond pas. Vérifiez la connexion, puis réessayez.' };
 const connus = new Map(); // serrure (site, ou appli seule) → mot de passe vérifié pendant cette séance (mémoire seulement) : il ouvre les autres applis du site
 const motConnu = (a) => connus.get(serrureDe(a)) || T.motDe(serrureDe(a));
-const retenirMot = async (a, mdp) => { connus.set(serrureDe(a), mdp); if (T.ouvert()) await garder(() => T.retenir(serrureDe(a), mdp)); };
+/** « Rester déverrouillé sur cet ordinateur » : tous les mots de passe connus, chiffrés avec une clé propre à ce navigateur (memoire.js). */
+const retenu = () => M.forme(lire('memoire', null));
+async function memoriser(oui = retenu()) {
+  if (!oui) return;
+  const b = await M.sceller({ ...Object.fromEntries(T.cles().map((k) => [k, T.motDe(k)])), ...Object.fromEntries(connus) });
+  if (b) ecrire('memoire', b);
+  if (!b || !retenu()) { ecrire('memoire', null); annonce('Ce navigateur ne peut pas le retenir (navigation privée ?).'); }
+}
+const oublierMemoire = () => { ecrire('memoire', null); return M.oublier(); };
+const retenirMot = async (a, mdp) => { connus.set(serrureDe(a), mdp); await memoriser(); if (T.ouvert()) await garder(() => T.retenir(serrureDe(a), mdp)); };
 /** Mots de passe des anciens sites, encore dans le trousseau : ils ne servent plus. */
 const anciens = () => T.cles().filter((k) => APPLIS.some((a) => a.id === k && serrureDe(a) !== k));
 const coffre = () => { const t = lire('trousseau', null); return T.forme(t) ? t : null; };
@@ -218,19 +230,20 @@ let rang = Promise.resolve(); // un enregistrement à la fois
 const garder = (f) => { rang = rang.then(async () => { const t = await f(); if (!t) return true; dernier = t; ecrire('trousseau', t); const ok = coffre()?.bloc === t.bloc; if (!ok) annonce('Ce navigateur n’enregistre rien (navigation privée ?) : le trousseau sera perdu à la fermeture.'); return ok; }); return rang; };
 let nf = 0;
 /** Un champ de mot de passe avec 👁. essai(valeur) renvoie '' si c'est bon, sinon le message à afficher. */
-function champMdp(texte, bouton, essai, { neuf = false } = {}) {
+function champMdp(texte, bouton, essai, { neuf = false, rester = false } = {}) {
   const f = document.createElement('form'), id = `mdp-${nf++}`; f.className = 'cle'; f.autocomplete = 'off';
   const champ = (k, t) => `<label for="${id}${k}">${t}</label><div class="clel"><input class="champ" id="${id}${k}" type="password" autocomplete="${neuf ? 'new-password' : 'off'}" autocapitalize="off" spellcheck="false" required maxlength="200">${k ? '' : '<button type="button" class="btn clair oeil" aria-label="Afficher le mot de passe" aria-pressed="false">👁</button>'}${neuf && !k ? '' : `<button class="btn">${bouton}</button>`}</div>`;
-  f.innerHTML = `${champ('', texte)}${neuf ? champ('b', 'Le même, encore une fois') : ''}<p class="cmsg" role="alert"></p>`;
-  const L = $$('input', f), oeil = $('.oeil', f), m = $('.cmsg', f), b = $('.btn:not(.oeil)', f);
+  f.innerHTML = `${champ('', texte)}${neuf ? champ('b', 'Le même, encore une fois') : ''}${rester ? `<label class="case"><input type="checkbox" data-reste ${retenu() ? 'checked' : ''}> Rester déverrouillé sur cet ordinateur</label><p class="note avis" hidden>Seulement sur un ordinateur dont vous seule utilisez la session : sans mot de passe, toute personne qui l’ouvre voit les exercices et les corrections. « Tout verrouiller » annule ce choix.</p>` : ''}<p class="cmsg" role="alert"></p>`;
+  const reste = $('[data-reste]', f), avis = () => { if (reste) $('.avis', f).hidden = !reste.checked; }; if (reste) reste.onchange = avis; avis();
+  const L = $$('.clel input', f), oeil = $('.oeil', f), m = $('.cmsg', f), b = $('.btn:not(.oeil)', f);
   oeil.onclick = () => { const v = L[0].type === 'password'; L.forEach((c) => { c.type = v ? 'text' : 'password'; }); oeil.setAttribute('aria-pressed', String(v)); L[0].focus(); };
   f.onsubmit = async (e) => {
     e.preventDefault(); if (b.disabled) return;
     if (neuf && L[0].value !== L[1].value) { m.textContent = 'Les deux mots de passe sont différents.'; L[1].select(); return; }
     b.disabled = true; m.textContent = 'Vérification…';
-    const r = await essai(L[0].value);
+    const r = await essai(L[0].value); if (!r && reste) { if (reste.checked) await memoriser(true); else if (retenu()) await oublierMemoire(); dessinerCommun(); }
     b.disabled = false; m.textContent = r;
-    if (r) L[0].select(); else L.forEach((c) => { c.value = ''; });
+    if (r) { L[0].select(); return; } L.forEach((c) => { c.value = ''; });
   };
   return f;
 }
@@ -238,12 +251,12 @@ const formAppli = (a, onOk) => champMdp(`Mot de passe de ${esc(nomSerrure(a))}`,
   const r = await deverrouiller(a, mdp); if (r) return MSG[r];
   await retenirMot(a, mdp);
   dessiner(); onOk(); preouvrir(); return '';
-});
+}, { rester: true });
 const formTrousseau = (onOk) => champMdp('🔑 Mot de passe du trousseau', 'Ouvrir', async (mdp) => {
   const t = coffre(); if (!t || !(await T.ouvrir(mdp, t))) return 'Ce n’est pas le mot de passe du trousseau. Vérifiez avec 👁, puis réessayez.';
   if ([...connus.keys()].some((id) => !T.connait(id))) for (const [id, m] of connus) if (!T.connait(id)) await garder(() => T.retenir(id, m));
   dessiner(); onOk(); preouvrir(); return '';
-});
+}, { rester: true });
 // Un mot de passe déjà donné (ou le trousseau) ouvre les applis deux par deux : un ordinateur de classe est vite saturé.
 let places = 2; const attente = [];
 async function ouvrirSeule(a) {
@@ -253,7 +266,7 @@ async function ouvrirSeule(a) {
     const mdp = motConnu(a); if (!mdp) return estOuvert(a.id) ? '' : 'mdp';
     const r = await deverrouiller(a, mdp);
     const k = serrureDe(a);
-    if (r === 'mdp' && motConnu(a) === mdp && ![...APPLIS, ...modules()].some((x) => serrureDe(x) === k && estOuvert(x.id))) { connus.delete(k); if (T.connait(k)) await garder(() => T.retenir(k, '')); } // changé depuis
+    if (r === 'mdp' && motConnu(a) === mdp && ![...APPLIS, ...modules()].some((x) => serrureDe(x) === k && estOuvert(x.id))) { connus.delete(k); if (T.connait(k)) await garder(() => T.retenir(k, '')); await memoriser(); } // changé depuis
     return r;
   } finally { const n = attente.shift(); if (n) n(); else places++; }
 }
@@ -284,7 +297,7 @@ function serrure(ids, { suite = null, sinon = '' } = {}) {
   const go = () => { if (!d.open) return; d.close(); suite?.(); };
   const paint = () => {
     const cle = coffre() && !T.ouvert() && !sans && !ids.every(estOuvert);
-    d.innerHTML = `<div class="dtete"><h2 id="serrt">🔒 Déverrouiller</h2><button type="button" class="btn clair" data-f>Fermer</button></div><p class="note">${cle ? 'Un seul mot de passe : le trousseau ouvre toutes les applis du menu.' : 'Une seule fois par séance : tout est oublié quand vous fermez l’onglet ou actualisez la page.'}</p><ul class="serrures"></ul>${suite && sinon ? `<button type="button" class="btn clair" data-s>${sinon}</button>` : ''}${coffre() || groupes.length < 2 ? '' : '<p class="note astuce">🔑 Trop de mots de passe ? <button type="button" class="lien" data-t>Créer un trousseau</button> pour n’en taper qu’un.</p>'}`;
+    d.innerHTML = `<div class="dtete"><h2 id="serrt">🔒 Déverrouiller</h2><button type="button" class="btn clair" data-f>Fermer</button></div><p class="note">${cle ? 'Un seul mot de passe : le trousseau ouvre toutes les applis du menu.' : 'Sans la case « Rester déverrouillé », tout est oublié quand vous fermez l’onglet ou actualisez la page.'}</p><ul class="serrures"></ul>${suite && sinon ? `<button type="button" class="btn clair" data-s>${sinon}</button>` : ''}${coffre() || groupes.length < 2 ? '' : '<p class="note astuce">🔑 Trop de mots de passe ? <button type="button" class="lien" data-t>Créer un trousseau</button> pour n’en taper qu’un.</p>'}`;
     const u = $('.serrures', d);
     if (cle) {
       const li = document.createElement('li'); li.append(formTrousseau(paint)); u.append(li);
@@ -361,7 +374,7 @@ function panneauTrousseau() {
 function regler(i, ok) {
   const a = appliDe(i.a), d = $('#reglage'), av = i.r ? lireReglages(i.r) : null;
   d.className = 'teinte'; d.style.cssText = teinte(a);
-  d.innerHTML = `<div class="dtete"><h2 id="regt">En classe · ${esc(a.nom)}${marque(i) ? ` · ${esc(marque(i))}` : ''}</h2><span class="note" role="status">Ouverture de l’appli…</span><span class="actions"><button type="button" class="btn clair" data-f>Annuler</button><button type="button" class="btn" data-o disabled>✓ ${i.r || menu.x.includes(i) ? 'Enregistrer' : 'Ajouter au menu'}</button></span></div><div class="cadrereg"></div>`;
+  d.innerHTML = `<div class="dtete"><h2 id="regt">En classe · ${esc(a.nom)}${marque(i) ? ` · ${esc(marque(i))}` : ''}</h2><span class="note" role="status">Ouverture de l’appli…</span><span class="actions"><button type="button" class="btn clair" data-f>Annuler</button><button type="button" class="btn" data-o disabled>✓ ${[...menu.x, ...menu.p].includes(i) ? 'Enregistrer' : 'Ajouter au menu'}</button></span></div><div class="cadrereg"></div>`;
   const m = $('[role=status]', d), b = $('[data-o]', d), c = new Cadre(a, { zone: $('.cadrereg', d), titre: `Réglages de En classe, ${a.nom}` });
   d.addEventListener('close', () => { c.fermer(); d.innerHTML = ''; }, { once: true });
   $('[data-f]', d).onclick = () => d.close();
@@ -401,7 +414,9 @@ function choisir(s, { niveau = classe[0], commun = false } = {}) { // commun : l
       return `<button type="button" class="appli" style="${teinte(x)}" data-a="${x.id}" ${non ? 'disabled' : ''}><img src="${esc(x.logo)}" alt=""><span>${esc(x.nom)}${non ? `<small>${non}</small>` : ''}</span></button>`;
     }).join('')}</div>`).join('');
     else if (!P.c) corps = `<ul class="chaps">${a.chapitres.map(([id, t]) => { const i = { a: a.id, c: id }; return `<li><button type="button" data-c="${esc(id)}" ${s === 'l' ? `aria-pressed="${pris(i)}"` : ''}><b>${esc(id)}</b> ${esc(t)}</button></li>`; }).join('')}</ul>`;
-    else corps = `${s === 'x' ? `<button type="button" class="btn grand" data-t="c">${a.reglable ? 'En classe : choisir l’activité, les niveaux…' : `${pris({ a: a.id, c: P.c, t: 'c' }) ? '✓ ' : ''}En classe : le mode TNI sur cette notion`}</button>${a.reglable ? `<p class="note dejac">${menu.x.filter((x) => x.a === a.id && x.c === P.c && x.t === 'c').map((x) => `✓ ${esc(lireReglages(x.r ?? '')?.resume || 'Réglages habituels de l’appli')}`).join('<br>') || 'QCM, niveaux, type d’exercices, nombre d’écrans, durée : tous les réglages de l’appli.'}</p>` : '<p class="note">Pour choisir ici l’activité et les niveaux, installez la dernière version du module dans cette appli.</p>'}<h3>Espace enseignant</h3>` : ''}<div id="exos"></div>`;
+    else if (s === 'p') { const q = menu.p.find((x) => x.a === a.id && x.c === P.c && x.t === 'c' && !!x.g === commun);
+      corps = `<h3>1. Un QCM sur ce chapitre</h3>${a.reglable ? `<div class="actions"><button type="button" class="btn grand${q ? '' : ' clair'}" data-q aria-pressed="${!!q}">${q ? '✓ QCM ajouté' : '+ Ajouter le QCM'}</button><button type="button" class="btn clair" data-qr>⚙ Régler</button></div><p class="note">${esc(q ? lireReglages(q.r ?? '')?.resume || 'QCM' : '8 questions de l’appli. « Régler » : nombre de questions, temps…')}</p>` : '<p class="note">Cette appli n’a pas encore de QCM relié.</p>'}<h3>2. Un exercice du manuel</h3><div id="exos"></div>`;
+    } else corps = `${s === 'x' ? `<button type="button" class="btn grand" data-t="c">${a.reglable ? 'En classe : choisir l’activité, les niveaux…' : `${pris({ a: a.id, c: P.c, t: 'c' }) ? '✓ ' : ''}En classe : le mode TNI sur cette notion`}</button>${a.reglable ? `<p class="note dejac">${menu.x.filter((x) => x.a === a.id && x.c === P.c && x.t === 'c').map((x) => `✓ ${esc(lireReglages(x.r ?? '')?.resume || 'Réglages habituels de l’appli')}`).join('<br>') || 'QCM, niveaux, type d’exercices, nombre d’écrans, durée : tous les réglages de l’appli.'}</p>` : '<p class="note">Pour choisir ici l’activité et les niveaux, installez la dernière version du module dans cette appli.</p>'}<h3>Espace enseignant</h3>` : ''}<div id="exos"></div>`;
     d.innerHTML = `<div class="dtete"><h2 id="choixt">${SECTIONS[s].titre} · ${DEMIS[Object.keys(DEMIS).find((x) => jour[x] === menu)].nom.toLowerCase()}${commun ? ' · toute la classe' : niveauxOuverts().length > 1 ? ` · ${esc(nomNiveau(niveau))}` : ''}</h2><button type="button" class="btn ${MAX[s] > 1 && menu[s].length ? '' : 'clair'}" data-f>${MAX[s] > 1 ? `Terminé (${menu[s].length})` : 'Fermer'}</button></div>${commun ? `<div class="nivs" role="group" aria-label="Prendre dans les applis de"><span>Prendre dans les applis de</span>${classe.map((n) => `<button type="button" data-niv="${n}" aria-pressed="${n === niveau}" style="--n:${couleurNiveau(n)}">${esc(nomNiveau(n))}</button>`).join('')}</div>` : ''}${fil}${corps}`;
     $$('.nivs [data-niv]', d).forEach((b) => { b.onclick = () => { niveau = b.dataset.niv; P.a = P.c = null; paint(); $(`.nivs [data-niv="${niveau}"]`, d).focus(); }; });
     $('[data-f]', d).onclick = () => d.close();
@@ -413,13 +428,16 @@ function choisir(s, { niveau = classe[0], commun = false } = {}) { // commun : l
       if (!a.reglable) { ajouter({ a: P.a, c: P.c, t: 'c' }); return; }
       regler({ a: P.a, c: P.c, t: 'c' }, (r) => { menu.x.push({ a: P.a, c: P.c, t: 'c', ...(r ? { r } : {}) }); change(); paint(); annonce('Ajouté au menu.'); });
     };
+    const qcm = () => ({ a: P.a, c: P.c, t: 'c', r: reglagesQcm(P.c) }), lequel = () => menu.p.findIndex((x) => x.a === P.a && x.c === P.c && x.t === 'c' && !!x.g === commun);
+    if ($('[data-q]', d)) $('[data-q]', d).onclick = () => { ajouter(qcm()); $('[data-q]', d).focus(); };
+    if ($('[data-qr]', d)) $('[data-qr]', d).onclick = () => { const k = lequel(), i = k >= 0 ? menu.p[k] : qcm(); regler(i, (r) => { const n = lequel(), j = { ...i, r: r || i.r, ...(commun ? { g: 1 } : {}) }; if (n >= 0) menu.p[n] = j; else menu.p.push(j); change(); paint(); annonce('QCM enregistré.'); }); };
     const z = $('#exos', d); if (!z) return;
     if (!(a.pont && a.protege)) z.innerHTML = '<p class="note">Cette appli n’a pas encore d’espace enseignant relié.</p>';
     else if (!estOuvert(a.id)) { z.innerHTML = '<p class="note">🔒 La liste des exercices est protégée.</p>'; z.append(formulaire(a, paint)); }
     else {
       const l = exercicesDe(a.id, P.c);
-      z.innerHTML = l.length ? `<div class="exos">${l.map((e) => { const i = { a: a.id, c: P.c, n: e.n, ...(s === 'x' ? { t: 'p' } : {}) }; return `<button type="button" data-n="${esc(e.n)}" aria-pressed="${pris(i)}"><b>${esc(e.n)}</b> ${esc(e.titre)}</button>`; }).join('')}</div>` : '<p class="note">Aucun exercice dans ce chapitre.</p>';
-      $$('[data-n]', z).forEach((b) => { b.onclick = () => ajouter({ a: P.a, c: P.c, n: b.dataset.n, ...(s === 'x' ? { t: 'p' } : {}) }); });
+      z.innerHTML = l.length ? `<div class="exos">${l.map((e) => { const i = { a: a.id, c: P.c, n: e.n, ...(s === 'x' || s === 'p' ? { t: 'p' } : {}) }; return `<button type="button" data-n="${esc(e.n)}" aria-pressed="${pris(i)}"><b>${esc(e.n)}</b> ${esc(e.titre)}</button>`; }).join('')}</div>` : '<p class="note">Aucun exercice dans ce chapitre.</p>';
+      $$('[data-n]', z).forEach((b) => { b.onclick = () => ajouter({ a: P.a, c: P.c, n: b.dataset.n, ...(s === 'x' || s === 'p' ? { t: 'p' } : {}) }); });
     }
   }
   choisir.paint = () => d.open && !d.contains(document.activeElement?.closest?.('form')) && paint();
@@ -443,7 +461,7 @@ function choisirEnsemble(s) {
   function colonne(n) {
     const a = de(n), c = chap(n), tete = `<h4><span class="niv" style="--n:${couleurNiveau(n)}">${esc(nomNiveau(n))}</span></h4>`;
     if (!a.url) return `<div class="colonne" data-n="${n}">${tete}<p class="note">Pas encore de ${esc(P.nom)} en ${esc(nomNiveau(n))}.</p></div>`;
-    return `<div class="colonne" data-n="${n}">${tete}<label class="chap">Chapitre <select class="champ">${c ? '' : '<option value="">À choisir</option>'}${(a.chapitres ?? []).map(([id, t]) => `<option value="${esc(id)}" ${id === c ? 'selected' : ''}>${esc(id)} ${esc(t)}</option>`).join('')}</select></label>${c ? '' : `<p class="note">Pas de chapitre ${esc(P.c)} en ${esc(nomNiveau(n))} : choisissez le plus proche.</p>`}${c && s === 'x' ? `<button type="button" class="btn" data-t>${a.reglable ? 'En classe : régler et ajouter' : 'En classe'}</button>` : ''}<div class="zexos"></div></div>`;
+    return `<div class="colonne" data-n="${n}">${tete}<label class="chap">Chapitre <select class="champ">${c ? '' : '<option value="">À choisir</option>'}${(a.chapitres ?? []).map(([id, t]) => `<option value="${esc(id)}" ${id === c ? 'selected' : ''}>${esc(id)} ${esc(t)}</option>`).join('')}</select></label>${c ? '' : `<p class="note">Pas de chapitre ${esc(P.c)} en ${esc(nomNiveau(n))} : choisissez le plus proche.</p>`}${c && s === 'x' ? `<button type="button" class="btn" data-t>${a.reglable ? 'En classe : régler et ajouter' : 'En classe'}</button>` : ''}${c && s === 'p' && a.reglable ? `<button type="button" class="btn${menu.p.some((x) => x.a === a.id && x.c === c && x.t === 'c') ? '' : ' clair'}" data-q aria-pressed="${menu.p.some((x) => x.a === a.id && x.c === c && x.t === 'c')}">${menu.p.some((x) => x.a === a.id && x.c === c && x.t === 'c') ? '✓ QCM ajouté' : '+ Ajouter le QCM'}</button><p class="note">Puis un exercice du manuel :</p>` : ''}<div class="zexos"></div></div>`;
   }
   function paint() {
     const a = P.base && de(classe.find((n) => de(n).url)); d.classList.toggle('teinte', !!a); d.classList.add('large'); if (a) d.style.cssText = teinte(a);
@@ -467,12 +485,13 @@ function choisirEnsemble(s) {
       const n = z.dataset.n, x = de(n), c = chap(n), e = $('.zexos', z); if (!e) return;
       $('select', z).onchange = (v) => { P.ch[n] = v.target.value; paint(); $(`[data-n="${n}"] select`, d).focus(); };
       const t = $('[data-t]', z); if (t) t.onclick = () => { const i = { a: x.id, c, t: 'c' }; if (!x.reglable) basculer(i); else regler(i, (r) => { menu.x.push({ ...i, ...(r ? { r } : {}) }); change(); paint(); annonce(`Ajouté au menu, en ${nomNiveau(n)}.`); }); };
+      const q = $('[data-q]', z); if (q) q.onclick = () => { basculer({ a: x.id, c, t: 'c', r: reglagesQcm(c) }); $(`.colonne[data-n="${n}"] [data-q]`, d)?.focus(); };
       const deja = s === 'x' ? menu.x.filter((i) => i.a === x.id && i.c === c && i.t === 'c') : []; if (deja.length) t.insertAdjacentHTML('afterend', `<p class="note dejac">${deja.map((i) => `✓ ${esc(lireReglages(i.r ?? '')?.resume || 'En classe')}`).join('<br>')}</p>`);
       if (!c) return;
       if (!(x.pont && x.protege)) e.innerHTML = '<p class="note">Pas encore d’espace enseignant relié.</p>';
       else if (!estOuvert(x.id)) { const k = serrureDe(x); if (serrures.has(k) && !motConnu(x)) e.innerHTML = '<p class="note">🔒 S’ouvrira avec le même mot de passe.</p>'; else e.append(formulaire(x, paint)); serrures.add(k); }
       else {
-        const l = exercicesDe(x.id, c), de1 = (v) => ({ a: x.id, c, n: v, ...(s === 'x' ? { t: 'p' } : {}) });
+        const l = exercicesDe(x.id, c), de1 = (v) => ({ a: x.id, c, n: v, ...(s === 'x' || s === 'p' ? { t: 'p' } : {}) });
         e.innerHTML = l.length ? `<div class="exos">${l.map((v) => `<button type="button" data-n="${esc(v.n)}" aria-pressed="${menu[s].some(pareil(de1(v.n)))}"><b>${esc(v.n)}</b> ${esc(v.titre)}</button>`).join('')}</div>` : '<p class="note">Aucun exercice dans ce chapitre.</p>';
         $$('[data-n]', e).forEach((b) => { b.onclick = () => { basculer(de1(b.dataset.n)); $(`.colonne[data-n="${n}"] .zexos [data-n="${CSS.escape(b.dataset.n)}"]`, d)?.focus(); }; });
       }
@@ -489,7 +508,7 @@ for (const [d, { nom, x: fin }] of Object.entries(DEMIS)) {
 $(`#projeter${fin}`).onclick = () => {
   const menu = jour[d];
   const go = () => projeter(menu, 0, { onMission: (i, changee) => { const m = missionDe(i); if (m) ecrire('missions-cours', noterCours(nettoyerCours(lire('missions-cours', [])), i, nbSeances(m, i.n), aujourdhui())); if (changee) ecrire('menu', jour); }, notes: notes[d], niveau: classe[0], onTaches: () => { if (!menu.n?.length) delete menu.n; ecrire('menu', jour); }, niveaux: classe.length > 1 ? classe.map((id) => ({ id, nom: nomNiveau(id), couleur: couleurNiveau(id) })) : [], appliDe, titre: classe.length > 1 ? titreNu : titre, chapitre, formulaire, onFin: () => { dessiner(); $(`#projeter${fin}`).focus(); } });
-  const p = aOuvrir(menu, 'mxt');
+  const p = aOuvrir(menu, 'pmxt');
   if (p.every(estOuvert)) go(); else serrure(p, { suite: go, sinon: 'Projeter quand même (les écrans verrouillés demanderont le mot de passe)' });
 };
 const pdf = (v) => {
@@ -583,9 +602,11 @@ function demarrer() {
     s.etat = '';
     charger(s).then((c) => {
       s.etat = c ? 'pret' : 'muet'; if (c) { ecrire(`catalogue:${s.id}`, c); souvenirs(); }
-      dessiner(); choisir.paint?.();
+      dessiner(); choisir.paint?.(); preouvrir();
       APPLIS.forEach((a) => { if (a.site.id === s.id) a.vue = false; }); interroger();
     });
   }
 }
 demarrer();
+// Mot de passe retenu sur cet ordinateur : les applis du menu s'ouvrent toutes seules.
+if (retenu()) M.relire(lire('memoire', null)).then((o) => { if (!retenu()) return; if (!o) { ecrire('memoire', null); dessiner(); return; } for (const [k, v] of Object.entries(o)) if (!connus.has(k)) connus.set(k, v); dessiner(); choisir.paint?.(); preouvrir(); });

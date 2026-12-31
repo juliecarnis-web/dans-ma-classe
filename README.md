@@ -1,6 +1,6 @@
 # Dans ma classe !
 
-Le site de l'enseignante : composer le menu du jour (évaluations, modelage, leçon, entraînements), le projeter au TNI, imprimer les évaluations.
+Le site de l'enseignante : composer le menu du jour (évaluations, test de positionnement, modelage, leçon, entraînements), le projeter au TNI, imprimer les évaluations.
 **Aucun contenu n'est copié ici** : chapitres, exercices et modes viennent des applis en ligne, à chaque ouverture. Une appli mise à jour l'est aussitôt ici.
 
 ## Comment ça marche
@@ -36,12 +36,21 @@ Les applis n'obéissent qu'à `https://dans-ma-classe.vercel.app`. Si le site ch
 ## Le trousseau (facultatif)
 `trousseau.js` : les mots de passe des sites, chiffrés (AES-256-GCM, clé tirée du mot de passe du trousseau par PBKDF2-SHA256, 600 000 tours) et gardés dans le navigateur. Ouvert, il reste en mémoire jusqu'à la fermeture, l'actualisation ou « Tout verrouiller ». Son mot de passe n'est écrit nulle part et ne se retrouve pas. Un trousseau d'avant le site unique se reprend tel quel : il demande une fois le nouveau mot de passe, et propose de retirer les anciens. « Enregistrer une copie » donne un fichier chiffré, à reprendre sur un autre ordinateur ; ne pas le mettre dans ce dépôt public. Safari peut effacer les données d'un site non visité pendant 7 jours : garder une copie.
 
+## Rester déverrouillé sur un ordinateur (facultatif)
+Case « Rester déverrouillé sur cet ordinateur », décochée au départ (`memoire.js`). Les mots de passe connus sont chiffrés (AES-256-GCM) avec une clé tirée au hasard, gardée dans IndexedDB et non extractible ; le bloc est dans `memoire` (localStorage). À l'ouverture de la page, les applis du menu s'ouvrent seules. Ce n'est pas un coffre-fort : toute personne qui utilise la session de cet ordinateur ouvre l'espace enseignant. « Tout verrouiller et oublier » efface la clé et le bloc. Safari peut effacer ces données après 7 jours sans visite : le mot de passe est alors redemandé.
+
+## Test de positionnement
+Partie `p` du menu et du lien, juste au-dessus du modelage, projetée avant lui. Mêmes éléments que les entraînements : le QCM est « En classe » ouvert sur l'activité QCM du chapitre (`reglagesQcm`, menu.js : chaque appli ne prend que les réglages qu'elle connaît), puis les exercices du manuel. Rien à changer dans les applis.
+
+## Le cahier du modelage
+Quatre papiers (`PAPIERS`, seyes.js) : Seyès, blanc, pointé (5 mm), petits carreaux (5 mm). « + Page » tourne la page ; chaque page garde son papier et ses tracés tant que la projection est ouverte. Une dernière page restée vide disparaît en revenant en arrière.
+
 ## Écrire sur le cahier des évaluations
 - **Tâches au clavier** (« Dictée bilan ») : dans la partie Évaluations du menu, ou avec ✏️ Écrire pendant la projection. Couleur (au tableau, celle du stylo), « Souligner » (en rouge, comme la date) et « ↵ Sauter une ligne » (une ligne vide avant la tâche, pour la prochaine seulement) ; toucher une tâche, ou ✎ au menu, pour la modifier (`taches.js`, lettres `rsl` après le texte dans le lien). Elles suivent les évaluations dans le cahier, et sont gardées dans le menu et dans le lien (`n:cm2.…`, 12 par niveau, 120 lettres). C'est le seul texte libre du lien : toute personne qui a le lien peut le lire, donc jamais de nom d'élève.
 - **Stylo** : bouton ✏️ Écrire (touche E) sur l'écran du cahier. Cinq lignes au moins restent libres. Matin et après-midi ont chacun leur cahier. Les tracés restent en mémoire jusqu'à la fermeture ou l'actualisation de la page : ils ne vont ni dans le navigateur, ni dans le lien.
 
 ## Les missions (tâches complexes, en équipe)
-- Une cinquième partie, facultative, le matin et l'après-midi. Elle n'apparaît que si `catalogue.json` donne l'adresse du module (`missions: "cm2/missions/"`) pour un niveau de la classe ; adresse absente ou douteuse : pas de missions, le reste marche.
+- Une sixième partie, facultative, le matin et l'après-midi. Elle n'apparaît que si `catalogue.json` donne l'adresse du module (`missions: "cm2/missions/"`) pour un niveau de la classe ; adresse absente ou douteuse : pas de missions, le reste marche.
 - Le module n'est pas une appli : il n'est ni dans `APPLIS` ni dans `MATIERES` (`moduleDe`, catalogue.js). Il s'ouvre avec le mot de passe du site, et répond par `pont-missions.js`.
 - Menu : `t: [{ v: 'cm2', i: 'edl-04', n: [1, 2, 3], s: 1 }]`. `v` est le niveau de classe, `n` les niveaux de la mission, `s` la séance. Lien : `t:cm2.edl-04.1-2-3.1`. Facultatif : `g` (toute la classe), `c` (chapitre au choix), `d` (document), `k` (chapitre, affiché avant le mot de passe). Jamais de titre ni de phrase : ils restent en mémoire.
 - Écran de choix et carte : `missions.js`. Contrôle de forme : `missionsOk`, valide.js.
@@ -83,7 +92,7 @@ Dans un navigateur (Python et Playwright), avec un site d'essai fabriqué dans u
 2. `MDP='mot de passe de test' node <copie>/essai/cycle3/outils/chiffrer.mjs`
 3. `ESSAI=<copie>/essai/cycle3 python3 tests/e2e.py` : le parcours complet. De même : `treize.py` (les 13 applis), `reglages.py` (« En classe »), `trousseau.py` (mot de passe unique, ancien trousseau), `catalogue.py` (nouvelle appli, site hors ligne, catalogue douteux), `niveaux.py` (faux CM1 : `npm run nouveau -- numeration cm1`, puis geometrie, edl et histoire, avant `npm run essai`), `composition.py` (menu à deux et trois niveaux, mêmes faux CM1), `ecriture.py` (écrire sur le cahier), `projection.py` (projeter à deux et trois niveaux), `niveaux_pdf.py` (un PDF par niveau, classe à cheval sur deux sites), `missions.py`, `missions_projection.py`, `missions_reprise.py`, `missions_niveaux.py` et `missions_papier.py` (il faut un site d'essai avec le module Missions).
 
-Sans l'atelier : `python3 tests/faux-site.py <dossier>` fabrique un faux site, qui suffit à `projection.py`, `ecriture.py`, `composition.py`, `niveaux.py`, `trousseau.py`, `catalogue.py` et `niveaux_pdf.py` (`ESSAI=<dossier>`). Il ne remplace pas un passage avec les vraies applis.
+Sans l'atelier : `python3 tests/faux-site.py <dossier>` fabrique un faux site, qui suffit à `projection.py`, `ecriture.py`, `composition.py`, `niveaux.py`, `trousseau.py`, `catalogue.py`, `positionnement.py` et `niveaux_pdf.py` (`ESSAI=<dossier>`). Il ne remplace pas un passage avec les vraies applis.
 
 En petit écran (1280 × 720), « En classe » déborde parfois de quelques pixels en Histoire et en Calcul mental : cela vient des applis, selon la question tirée.
 

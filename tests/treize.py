@@ -24,8 +24,8 @@ with sync_playwright() as pw:
         p.goto(DMC); p.wait_for_function("a => JSON.parse(localStorage.getItem('dans-ma-classe:chap:' + a) || '{}').pont === true", arg=a, timeout=40000)
         chs = p.evaluate("a => JSON.parse(localStorage.getItem('dans-ma-classe:chap:' + a)).chapitres", a)
         p.click('[data-sec=e] .ajout'); p.click(f'#choix [data-a="{a}"]'); p.click('#choix [data-c] >> nth=0')
-        p.fill('#choix .cle input', 'mauvais-mot-de-passe'); p.click('#choix .cle .btn:not(.oeil)'); p.wait_for_function("document.querySelector('#choix .cmsg').textContent.includes('incorrect')", timeout=30000); t(True, f'{a} : un mauvais mot de passe est refusé')
-        p.fill('#choix .cle input', MDP(a)); p.click('#choix .cle .btn:not(.oeil)'); p.wait_for_function("!document.querySelector('#choix .cle')", timeout=30000)
+        p.fill('#choix .cle .clel input', 'mauvais-mot-de-passe'); p.click('#choix .cle .btn:not(.oeil)'); p.wait_for_function("document.querySelector('#choix .cmsg').textContent.includes('incorrect')", timeout=30000); t(True, f'{a} : un mauvais mot de passe est refusé')
+        p.fill('#choix .cle .clel input', MDP(a)); p.click('#choix .cle .btn:not(.oeil)'); p.wait_for_function("!document.querySelector('#choix .cle')", timeout=30000)
         ex = p.evaluate("async () => { const { exercicesDe } = await import('/js/pont.js'); const { APPLIS } = await import('/js/catalogue.js'); return APPLIS.flatMap(a => exercicesDe(a.id).map(e => [e.n, e.chapitre])); }")
         t(len(ex) > 0 and all(x[1] in [k[0] for k in chs] for x in ex), f'{a} : exercices rangés dans les bons chapitres {ex[:3]}'); t(not any(x[0][0] in 'AB' for x in ex), f'{a} : pas de fiche réservée aux BEX'); p.click('#choix [data-f]')
         for f in p.frames:

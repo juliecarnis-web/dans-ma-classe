@@ -11,6 +11,14 @@ export function lignes(w, h, marge = S.marge) {
   for (let k = 1; k * 8 < h; k++) l += `<line class="gl" x1="0" y1="${k * 8}" x2="${r(w)}" y2="${k * 8}" stroke="#7d84c4" stroke-width=".25"/>`;
   return l + (marge ? `<line x1="${marge}" y1="0" x2="${marge}" y2="${r(h)}" stroke="#d9403a" stroke-width=".35"/>` : '');
 }
+const fond = (w, h) => `<rect width="${r(w)}" height="${r(h)}" fill="#ffffff"/>`;
+/** Papiers du modelage. « Points » : un point tous les 5 mm ; « Petits carreaux » : 5 mm. */
+export const PAPIERS = {
+  seyes: { nom: 'Seyès', dessin: (w, h) => lignes(w, h) },
+  blanc: { nom: 'Blanc', dessin: fond },
+  points: { nom: 'Pointé', dessin: (w, h) => `${fond(w, h)}<defs><pattern id="points" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r=".42" fill="#4a5688"/></pattern></defs><rect width="${r(w)}" height="${r(h)}" fill="url(#points)"/>` },
+  carreaux: { nom: 'Petits carreaux', dessin: (w, h) => { let l = fond(w, h); for (let x = 5; x < w; x += 5) l += `<line x1="${x}" y1="0" x2="${x}" y2="${r(h)}" stroke="#9aa5d6" stroke-width=".18"/>`; for (let y = 5; y < h; y += 5) l += `<line x1="0" y1="${y}" x2="${r(w)}" y2="${y}" stroke="#9aa5d6" stroke-width=".18"/>`; return l; } },
+};
 export const svg = (w, h, dedans, cls = '') => `<svg class="seyes ${cls}" viewBox="0 0 ${r(w)} ${r(h)}" preserveAspectRatio="xMinYMin meet" xmlns="http://www.w3.org/2000/svg">${dedans}</svg>`;
 
 let cv = null;

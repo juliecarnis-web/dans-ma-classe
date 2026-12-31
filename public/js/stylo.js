@@ -16,7 +16,8 @@ export function stylo(canvas, encre, outil, onChange) {
   let prevu = 0;
   const dessiner = () => {
     prevu = 0; cx.clearRect(0, 0, canvas.width, canvas.height);
-    encre.actes.slice(encre.actes.findLastIndex((a) => a.efface) + 1).forEach(trait);
+    let de = encre.actes.length; while (de && !encre.actes[de - 1].efface) de--; // sans findLastIndex : vieux navigateurs
+    encre.actes.slice(de).forEach(trait);
     enCours.forEach(trait);
   };
   const bientot = () => { prevu ||= requestAnimationFrame(dessiner); };

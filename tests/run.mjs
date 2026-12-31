@@ -5,7 +5,7 @@ import { SITES } from '../public/js/sites.js';
 import { APPLIS, recevoir, appliDe, serrureDe, contraste, teintesDe, matieresDe, niveauxOuverts, nomNiveau, moduleDe } from '../public/js/catalogue.js';
 import { idAppli, classeOk, niveauDe, normale } from '../public/js/niveaux.js';
 import { couper, lignes, dateFr } from '../public/js/seyes.js';
-import { chapitresOk, listeOk, exerciceOk, catalogueOk, missionsOk, adresseMissions, seanceOk } from '../public/js/valide.js';
+import { chapitresOk, listeOk, exerciceOk, catalogueOk, missionsOk, adresseMissions, seanceOk, reglagesOk } from '../public/js/valide.js';
 let ok = 0, ko = 0; const t = (c, m) => { if (c) ok++; else { ko++; console.log('✗', m); } };
 // Un catalogue comme celui du site unique (deux niveaux, des applis « Bientôt »)
 const mat = (nom, couleur, ids, n) => ({ nom, couleur, applis: ids.map((id) => ({ id, nom: id, logo: `logos/${id}.png`, url: id.startsWith('b-') ? null : `${n}/${id}/` })) });
@@ -80,10 +80,17 @@ for (const [x, y] of [['Puis réponds dans ton cahier.', 'Puis réponds.'], ['R�
 const src = Object.fromEntries(readdirSync(new URL('../public/js/', import.meta.url)).map((f) => [f, readFileSync(new URL(`../public/js/${f}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '')]));
 const tout = Object.values(src).join('\n');
 t(!/postMessage\([^;]*['"]\*['"]/.test(tout), 'aucun postMessage vers *');
-t(!/sessionStorage|document\.cookie|indexedDB/.test(tout), 'ni sessionStorage, ni cookie, ni base locale');
-t((tout.match(/localStorage\.setItem/g) || []).length === 1 && [...tout.matchAll(/ecrire\((.*?),/g)].every((m) => /^'menu'|^'classe'|^'trousseau'|^'lignes'|^'missions-niveaux'|^'missions-cours'|^`chap:|^`catalogue:|^k$|^k,/.test(m[1])), 'localStorage : menu, niveaux de la classe, catalogue, chapitres et trousseau chiffré seulement');
+t(!/sessionStorage|document\.cookie/.test(tout) && Object.entries(src).every(([f, x]) => f === 'memoire.js' || !/indexedDB/.test(x)), 'ni sessionStorage, ni cookie ; base locale seulement pour la clé de memoire.js');
+t(/generateKey\(\{ name: 'AES-GCM', length: 256 \}, false,/.test(src['memoire.js']) && !/localStorage|exportKey|postMessage|fetch/.test(src['memoire.js']), 'mot de passe retenu : clé que personne ne peut lire');
+t((tout.match(/localStorage\.setItem/g) || []).length === 1 && [...tout.matchAll(/ecrire\((.*?),/g)].every((m) => /^'menu'|^'classe'|^'trousseau'|^'lignes'|^'memoire'|^'missions-niveaux'|^'missions-cours'|^`chap:|^`catalogue:|^k$|^k,/.test(m[1])), 'localStorage : menu, niveaux de la classe, catalogue, chapitres trousseau et mots de passe chiffrés seulement');
 t(!/['"]correction|consigne:/i.test(src['papier.js']) && !/corr/.test(src['papier.js']), 'le PDF ne connaît pas les corrections');
 for (const a of APPLIS) t(contraste(a.couleur, a.surcouleur) >= 4.5 && contraste(a.encre, a.pastel) >= 4.5, `couleurs lisibles : ${a.nom}`);
+// Test de positionnement
+{ const { reglagesQcm } = await import('../public/js/menu.js'), r = reglagesQcm('3'), P = nettoyer({ e: [{ a: 'edl', c: '1', n: '3' }], p: [{ a: 'edl', c: '3', t: 'c', r }, { a: 'edl@cm1', c: '3', t: 'p', n: '31' }, { a: 'edl', c: '3', t: 'z' }], m: [{ a: 'edl', c: '1', n: '3' }] }, idAppli);
+  t(P.p.length === 2 && eq(decoder(coder(P), idAppli), P) && !estVide({ ...vide(), p: P.p }), 'positionnement : menu → lien → menu');
+  t(eq(ecrans(P).map((x) => [x.type, !!x.test]), [['cahier', false], ['classe', true], ['prof', true], ['modelage', false]]), 'positionnement : après le cahier, avant le modelage');
+  const o = lireReglages(r); t(o && reglagesOk({ prefs: o.prefs, adresse: '' }) && o.prefs.classCfg.mode === 'qcm' && o.prefs.classeAct === 'qcm' && o.prefs.classeMode === 'qcm' && eq(o.prefs.classeQcm.ids, ['3']), 'positionnement : le QCM du chapitre');
+  t(eq(protegees(P), ['edl', 'edl@cm1']) && eq(protegees(P, 'p'), ['edl@cm1']) && !coder(vide()).includes('p:'), 'positionnement : mot de passe pour l’exercice seulement'); }
 // Le trousseau
 const T = await import('../public/js/trousseau.js'), secret = 'quatre mots sans rapport';
 const b1 = await T.creer(secret, { edl: 'mdp-edl-é' }), b2 = await T.retenir('emc', 'mdp-emc');

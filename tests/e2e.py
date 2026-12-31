@@ -18,7 +18,7 @@ def neuf(b, w=1920, h=1080, **k):
     p = c.new_page(); p.on('pageerror', lambda e: erreurs.append(f'pageerror {e}'))
     p.on('console', lambda m: m.type == 'error' and erreurs.append(f'console {m.text}')); return c, p
 def pret(p): p.wait_for_function("JSON.parse(localStorage.getItem('dans-ma-classe:chap:histoire')||'{}').pont === true", timeout=30000)
-def ouvrir(p, portee='#serrure', mdp=MDP): p.fill(f'{portee} .cle input', mdp); p.click(f'{portee} .cle .btn:not(.oeil)')
+def ouvrir(p, portee='#serrure', mdp=MDP): p.fill(f'{portee} .cle .clel input', mdp); p.click(f'{portee} .cle .btn:not(.oeil)')
 DEFILE = """() => { const z = document.querySelector('#projection'); const n = [document.scrollingElement, ...z.querySelectorAll('.scene, .scene *')]
   .filter(e => !e.closest('svg') && e.tagName !== 'CANVAS' && e.offsetParent !== null && (e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2) && e.clientHeight && (e === document.scrollingElement || getComputedStyle(e).overflowY !== 'visible'));
   return n.map(e => e.tagName + '.' + e.className) }"""
@@ -139,7 +139,7 @@ with sync_playwright() as pw:
     p.fill(f'{H} input', MDP); p.click(f'{H} .btn:not(.oeil)'); expect(p.locator(H)).to_contain_text('✓', timeout=20000); s = p.evaluate(LS); t('trousseau' in s and MDP not in s and TR not in s, 'trousseau enregistré, illisible')
     with p.expect_download() as dl: p.click('#serrure [data-c]')
     dl.value.save_as(CAP / 'copie.json'); s = (CAP / 'copie.json').read_text(); t('bloc' in s and MDP not in s and TR not in s, 'copie chiffrée'); p.screenshot(path=CAP / 'trousseau.png')
-    p.reload(); pret(p); p.click('#projeter'); t(p.locator('#serrure input').count() == 1, 'un seul mot de passe demandé'); ouvrir(p, mdp=MDP); expect(p.locator('#serrure .cmsg')).to_contain_text('Ce n’est pas', timeout=20000); p.screenshot(path=CAP / 'trousseau2.png')
+    p.reload(); pret(p); p.click('#projeter'); t(p.locator('#serrure .clel input').count() == 1, 'un seul mot de passe demandé'); ouvrir(p, mdp=MDP); expect(p.locator('#serrure .cmsg')).to_contain_text('Ce n’est pas', timeout=20000); p.screenshot(path=CAP / 'trousseau2.png')
     ouvrir(p, mdp=TR); p.wait_for_selector('.cahier, .quest .cons', timeout=30000); p.click('#pap'); p.wait_for_selector('.quest .cons', timeout=20000); t(True, 'trousseau ouvert : la projection démarre, sans autre mot de passe'); p.click('#pqu')
     p.click('#fermer'); p.click('[data-sec=e] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="01"]'); ouvrir(p, '#choix', TR); p.wait_for_selector('#exos [data-n]', timeout=30000); t(True, 'verrouillé puis rouvert depuis le choix d’un exercice'); p.click('#choix [data-f]')
     p.click('#fermer'); p.evaluate("dispatchEvent(new Event('x'))"); p.click('#trousseau'); p.click('#serrure [data-o]'); p.click('#serrure [data-s]'); t('trousseau' not in p.evaluate("Object.entries(localStorage).filter(x => x[1] !== 'null').map(x => x[0]).join()"), 'trousseau oublié : supprimé'); p.set_input_files('#serrure input[type=file]', CAP / 'copie.json'); p.wait_for_selector('#serrure [data-o]'); ouvrir(p, mdp=TR); p.wait_for_selector('#serrure', state='hidden', timeout=20000); t('(1)' in p.locator('#trousseau').inner_text(), 'copie reprise et ouverte'); c.close()
