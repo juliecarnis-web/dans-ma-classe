@@ -37,15 +37,18 @@ const SECTIONS = {
   e: { titre: 'Évaluations', aide: 'Autant d’exercices que vous voulez : à imprimer, et à noter dans le cahier.', bouton: 'Ajouter des évaluations' },
   p: { titre: 'Test de positionnement', aide: 'Avant de commencer un chapitre : un QCM, puis un exercice du manuel.', bouton: 'Composer le test' },
   m: { titre: 'Modelage', aide: 'Un exercice à côté d’une page de cahier, pour montrer comment faire.', bouton: 'Choisir l’exercice' },
-  l: { titre: 'Leçon', aide: 'Le mode Apprendre complet, ouvert sur le chapitre.', bouton: 'Choisir la leçon' },
+  l: { titre: 'Leçons', aide: 'Autant que vous voulez : le mode Apprendre complet, ouvert sur le chapitre.', bouton: 'Ajouter des leçons' },
   x: { titre: 'Entraînements', aide: 'Autant que vous voulez : « En classe » sur l’ardoise, ou un exercice de l’espace enseignant.', bouton: 'Ajouter des entraînements' },
 };
+// Deux idées différentes :
+const plusieursDe = (s) => MAX[s] > 1; // on peut en mettre plusieurs au même endroit
+const chacunLeSien = (s) => s !== 'm' && s !== 'l'; // « Ensemble » = même chapitre, mais le contenu de chaque niveau. Modelage et leçons : un même contenu sert à toute la classe.
 // Plusieurs niveaux : ce que veut dire « ensemble » (1) ou « chacun son rythme » (0). Pour les évaluations, le positionnement et les entraînements, ensemble = le même chapitre, avec les exercices de chaque niveau.
 const RYTHMES = {
   e: ['Chaque niveau a son chapitre et ses exercices.', 'Le même chapitre pour tous ; chaque niveau a ses propres exercices.'],
   p: ['Chaque niveau a son test, sur son chapitre.', 'Le même chapitre pour tous ; chaque niveau a son QCM et ses exercices.'],
   m: ['Chaque niveau a son modelage, à son moment.', 'Toute la classe en même temps : un exercice pour tous, ou un par niveau.'],
-  l: ['Chaque niveau a sa leçon, à son moment.', 'Toute la classe en même temps : une leçon pour tous, ou une par niveau.'],
+  l: ['Chaque niveau a ses leçons, à son moment.', 'Toute la classe en même temps : des leçons pour tous, et d’autres par niveau.'],
   x: ['Chaque niveau s’entraîne sur son chapitre, à son rythme.', 'Le même chapitre pour tous ; chaque niveau a ses propres entraînements.'],
 };
 const chapitre = (i) => appliDe(i.a).chapitres?.find(([id]) => id === i.c)?.[1] ?? `chapitre ${i.c}`;
@@ -142,7 +145,7 @@ function dessinerDemi(d) {
     const carte = (k, nu = false) => {
       const i = l[k], V = voisins(k), a = appliDe(i.a), perdu = (!a.url && APPLIS.length) || (a.etat === 'pret' && !a.chapitres.some(([id]) => id === i.c)) || (i.n && estOuvert(i.a) && !exercicesDe(i.a).some((e) => e.n === i.n));
       return `<li style="${teinte(a)}"><img src="${esc(a.logo)}" alt=""><span class="quoi"><b>${!nu && marque(i) ? `<span class="niv" style="--n:${i.g ? 'var(--nuit)' : couleurNiveau(a.niveau)}">${esc(marque(i))}</span>` : ''}${esc(a.nom)}${i.n ? ` <span class="no">${esc(i.n)}</span>` : ''}</b><small>${esc(chapitre(i))}${s === 'x' ? ` · ${i.t === 'c' ? 'En classe' : 'Espace enseignant'}` : s === 'p' ? ` · ${i.t === 'c' ? 'QCM' : 'Exercice du manuel'}` : ''}</small>${i.r ? `<small class="regl">${esc(lireReglages(i.r)?.resume || 'Réglages choisis')}</small>` : ''}${perdu ? '<small class="perdu">Introuvable dans l’appli : à remplacer.</small>' : ''}</span>
-        <span class="ordre">${i.t === 'c' && a.reglable ? `<button type="button" data-g="${k}" aria-label="Régler ${esc(titre(i))}" title="Activité, niveaux, durée…">⚙</button>` : ''}${MAX[s] > 1 ? `<button type="button" data-m="-1" data-k="${k}" ${V[0] !== k ? '' : 'disabled'} aria-label="Monter ${esc(titre(i))}">↑</button><button type="button" data-m="1" data-k="${k}" ${V.at(-1) !== k ? '' : 'disabled'} aria-label="Descendre ${esc(titre(i))}">↓</button>` : ''}<button type="button" data-x="${k}" aria-label="Retirer ${esc(titre(i))}">✕</button></span></li>`;
+        <span class="ordre">${i.t === 'c' && a.reglable ? `<button type="button" data-g="${k}" aria-label="Régler ${esc(titre(i))}" title="Activité, niveaux, durée…">⚙</button>` : ''}${plusieursDe(s) ? `<button type="button" data-m="-1" data-k="${k}" ${V[0] !== k ? '' : 'disabled'} aria-label="Monter ${esc(titre(i))}">↑</button><button type="button" data-m="1" data-k="${k}" ${V.at(-1) !== k ? '' : 'disabled'} aria-label="Descendre ${esc(titre(i))}">↓</button>` : ''}<button type="button" data-x="${k}" aria-label="Retirer ${esc(titre(i))}">✕</button></span></li>`;
     };
     // Tâches écrites par l'enseignante, seulement dans la partie Évaluations : elles iront dans le cahier du jour.
     const N = s === 'e' ? menu.n ?? [] : [], saisie = $$('.tachelibre', z).map((f) => [f.dataset.v, $('input', f).value, document.activeElement === $('input', f)]);
@@ -153,17 +156,17 @@ function dessinerDemi(d) {
     $('.items', z).hidden = b.hidden = plusieurs; M.hidden = Y.hidden = !plusieurs; if (!plusieurs) M.innerHTML = Y.innerHTML = '';
     $('.note', z).textContent = plusieurs ? RYTHMES[s][Number(uni)] : SECTIONS[s].aide;
     $('.items', z).innerHTML = plusieurs ? '' : tous.map((k) => carte(k)).join('') + N.map((_, k) => libre(k)).join(''); if (s === 'e') $('.libre1', z).innerHTML = plusieurs ? '' : formLibre(classe[0]);
-    b.textContent = MAX[s] === 1 && l.some((i) => lieuDe(i) === classe[0]) ? 'Changer' : `+ ${SECTIONS[s].bouton}`;
+    b.textContent = !plusieursDe(s) && l.some((i) => lieuDe(i) === classe[0]) ? 'Changer' : `+ ${SECTIONS[s].bouton}`;
     if (plusieurs) {
       const lieu = (n) => tous.filter((k) => lieuDe(l[k]) === n), autres = tous.filter((k) => !['tous', ...classe].includes(lieuDe(l[k]))), horsN = N.map((_, k) => k).filter((k) => !classe.includes(N[k].v));
       Y.innerHTML = [[1, 'Ensemble'], [0, 'Chacun son rythme']].map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${Number(uni) === v}">${t}</button>`).join('');
       $$('button', Y).forEach((x) => { x.onclick = () => { menu.k = { ...menu.k, [s]: Number(x.dataset.v) }; change(); $(`[data-v="${x.dataset.v}"]`, Y).focus(); }; });
-      const court = (n) => (MAX[s] > 1 ? '+ Ajouter' : lieu(n).length ? 'Changer' : SECTIONS[s].bouton);
-      M.innerHTML = `${lieu('tous').length ? `<ol class="items communs">${lieu('tous').map((k) => carte(k)).join('')}</ol>` : ''}${uni ? `<button type="button" class="btn clair pourtous">${MAX[s] > 1 ? '+ Même chapitre pour tous les niveaux' : lieu('tous').length ? 'Changer pour toute la classe' : `${SECTIONS[s].bouton} pour toute la classe`}</button>` : ''}
+      const court = (n) => (plusieursDe(s) ? '+ Ajouter' : lieu(n).length ? 'Changer' : SECTIONS[s].bouton);
+      M.innerHTML = `${lieu('tous').length ? `<ol class="items communs">${lieu('tous').map((k) => carte(k)).join('')}</ol>` : ''}${uni ? `<button type="button" class="btn clair pourtous">${chacunLeSien(s) ? '+ Même chapitre pour tous les niveaux' : s === 'l' ? '+ Ajouter une leçon pour toute la classe' : lieu('tous').length ? 'Changer pour toute la classe' : `${SECTIONS[s].bouton} pour toute la classe`}</button>` : ''}
         <div class="colonnes">${classe.map((n) => `<div class="colonne" data-n="${n}"><h4><span class="niv" style="--n:${couleurNiveau(n)}">${esc(nomNiveau(n))}</span></h4><ol class="items">${lieu(n).map((k) => carte(k, true)).join('')}${deNiv(n).map((k) => libre(k, true)).join('')}</ol><button type="button" class="btn clair ajoutn" style="border-color:${couleurNiveau(n)}" aria-label="${esc(`${nomNiveau(n)}, ${SECTIONS[s].titre.toLowerCase()} : ${court(n).replace('+ ', '')}`)}">${court(n)}</button>${formLibre(n)}</div>`).join('')}</div>
         ${autres.length || horsN.length ? `<p class="note">D’un niveau qui n’est plus dans votre classe :</p><ol class="items autres">${autres.map((k) => carte(k)).join('')}${horsN.map((k) => libre(k)).join('')}</ol>` : ''}`;
       $$('.ajoutn', M).forEach((x) => { x.onclick = () => { ici(); choisir(s, { niveau: x.closest('[data-n]').dataset.n }); }; });
-      if ($('.pourtous', M)) $('.pourtous', M).onclick = () => { ici(); if (MAX[s] > 1) choisirEnsemble(s); else choisir(s, { commun: true }); };
+      if ($('.pourtous', M)) $('.pourtous', M).onclick = () => { ici(); if (chacunLeSien(s)) choisirEnsemble(s); else choisir(s, { commun: true }); };
     }
     $$('.tachelibre', z).forEach((f) => {
       const v = f.dataset.v, c = $('input', f), av = saisie.find(([w]) => w === v); if (av) { c.value = av[1]; if (av[2]) c.focus({ preventScroll: true }); } // une réponse d'appli redessine la page : ce qui est en train d'être tapé reste
@@ -395,14 +398,18 @@ function regler(i, ok) {
 // ───── Choisir : appli → chapitre → exercice (ou mode)
 function choisir(s, { niveau = classe[0], commun = false } = {}) { // commun : le contenu choisi est pour toute la classe
   const d = $('#choix'), P = { a: null, c: null }; d.classList.remove('large');
+  /** Déjà choisi au même endroit ? La leçon de toute la classe et celle d'un seul niveau sont deux choix (sauf s'il n'y a qu'un niveau : même liste à l'écran). */
+  const meme = (i) => (x) => x.a === i.a && x.c === i.c && x.n === i.n && x.t === i.t && (classe.length < 2 || !!x.g === commun);
   const ajouter = (j) => {
     const i = commun ? { ...j, g: 1 } : j;
-    if (MAX[s] === 1) { menu[s] = [...menu[s].filter((x) => lieuDe(x) !== lieuDe(i)), i]; d.close(); change(); return; }
-    const k = menu[s].findIndex((x) => x.a === i.a && x.c === i.c && x.n === i.n && x.t === i.t);
+    if (!plusieursDe(s)) { menu[s] = [...menu[s].filter((x) => lieuDe(x) !== lieuDe(i)), i]; d.close(); change(); return; }
+    const k = menu[s].findIndex(meme(i));
     if (k >= 0) menu[s].splice(k, 1); else menu[s].push(i);
     change(); paint();
   };
-  const pris = (i) => menu[s].some((x) => x.a === i.a && x.c === i.c && x.n === i.n && x.t === i.t && !!x.g === commun);
+  const pris = (i) => menu[s].some(meme(i));
+  /** Sur « Terminé » : pour les leçons, celles de cet endroit (toute la classe, ou ce niveau). */
+  const combien = () => (s === 'l' && classe.length > 1 ? menu.l.filter((x) => lieuDe(x) === (commun ? 'tous' : niveau)) : menu[s]).length;
   function paint() {
     const a = P.a && appliDe(P.a), prot = s === 'e' || s === 'm';
     d.classList.toggle('teinte', !!a); if (a) d.style.cssText = teinte(a);
@@ -417,13 +424,13 @@ function choisir(s, { niveau = classe[0], commun = false } = {}) { // commun : l
     else if (s === 'p') { const q = menu.p.find((x) => x.a === a.id && x.c === P.c && x.t === 'c' && !!x.g === commun);
       corps = `<h3>1. Un QCM sur ce chapitre</h3>${a.reglable ? `<div class="actions"><button type="button" class="btn grand${q ? '' : ' clair'}" data-q aria-pressed="${!!q}">${q ? '✓ QCM ajouté' : '+ Ajouter le QCM'}</button><button type="button" class="btn clair" data-qr>⚙ Régler</button></div><p class="note">${esc(q ? lireReglages(q.r ?? '')?.resume || 'QCM' : '8 questions de l’appli. « Régler » : nombre de questions, temps…')}</p>` : '<p class="note">Cette appli n’a pas encore de QCM relié.</p>'}<h3>2. Un exercice du manuel</h3><div id="exos"></div>`;
     } else corps = `${s === 'x' ? `<button type="button" class="btn grand" data-t="c">${a.reglable ? 'En classe : choisir l’activité, les niveaux…' : `${pris({ a: a.id, c: P.c, t: 'c' }) ? '✓ ' : ''}En classe : le mode TNI sur cette notion`}</button>${a.reglable ? `<p class="note dejac">${menu.x.filter((x) => x.a === a.id && x.c === P.c && x.t === 'c').map((x) => `✓ ${esc(lireReglages(x.r ?? '')?.resume || 'Réglages habituels de l’appli')}`).join('<br>') || 'QCM, niveaux, type d’exercices, nombre d’écrans, durée : tous les réglages de l’appli.'}</p>` : '<p class="note">Pour choisir ici l’activité et les niveaux, installez la dernière version du module dans cette appli.</p>'}<h3>Espace enseignant</h3>` : ''}<div id="exos"></div>`;
-    d.innerHTML = `<div class="dtete"><h2 id="choixt">${SECTIONS[s].titre} · ${DEMIS[Object.keys(DEMIS).find((x) => jour[x] === menu)].nom.toLowerCase()}${commun ? ' · toute la classe' : niveauxOuverts().length > 1 ? ` · ${esc(nomNiveau(niveau))}` : ''}</h2><button type="button" class="btn ${MAX[s] > 1 && menu[s].length ? '' : 'clair'}" data-f>${MAX[s] > 1 ? `Terminé (${menu[s].length})` : 'Fermer'}</button></div>${commun ? `<div class="nivs" role="group" aria-label="Prendre dans les applis de"><span>Prendre dans les applis de</span>${classe.map((n) => `<button type="button" data-niv="${n}" aria-pressed="${n === niveau}" style="--n:${couleurNiveau(n)}">${esc(nomNiveau(n))}</button>`).join('')}</div>` : ''}${fil}${corps}`;
+    d.innerHTML = `<div class="dtete"><h2 id="choixt">${SECTIONS[s].titre} · ${DEMIS[Object.keys(DEMIS).find((x) => jour[x] === menu)].nom.toLowerCase()}${commun ? ' · toute la classe' : niveauxOuverts().length > 1 ? ` · ${esc(nomNiveau(niveau))}` : ''}</h2><button type="button" class="btn ${plusieursDe(s) && combien() ? '' : 'clair'}" data-f>${plusieursDe(s) ? `Terminé (${combien()})` : 'Fermer'}</button></div>${commun ? `<div class="nivs" role="group" aria-label="Prendre dans les applis de"><span>Prendre dans les applis de</span>${classe.map((n) => `<button type="button" data-niv="${n}" aria-pressed="${n === niveau}" style="--n:${couleurNiveau(n)}">${esc(nomNiveau(n))}</button>`).join('')}</div>` : ''}${fil}${corps}`;
     $$('.nivs [data-niv]', d).forEach((b) => { b.onclick = () => { niveau = b.dataset.niv; P.a = P.c = null; paint(); $(`.nivs [data-niv="${niveau}"]`, d).focus(); }; });
     $('[data-f]', d).onclick = () => d.close();
     if ($('[data-re]', d)) $('[data-re]', d).onclick = () => { demarrer(); paint(); };
     $$('[data-r]', d).forEach((b) => { b.onclick = () => { const r = Number(b.dataset.r); if (r < 1) P.a = null; if (r < 2) P.c = null; paint(); }; });
     $$('[data-a]', d).forEach((b) => { b.onclick = () => { P.a = b.dataset.a; paint(); }; });
-    $$('[data-c]', d).forEach((b) => { b.onclick = () => { if (s === 'l') { ajouter({ a: P.a, c: b.dataset.c }); return; } P.c = b.dataset.c; paint(); }; });
+    $$('[data-c]', d).forEach((b) => { b.onclick = () => { if (s === 'l') { const v = b.dataset.c, y = d.scrollTop; ajouter({ a: P.a, c: v }); $$('[data-c]', d).find((x) => x.dataset.c === v)?.focus({ preventScroll: true }); d.scrollTop = y; return; } P.c = b.dataset.c; paint(); }; });
     const t = $('[data-t]', d); if (t) t.onclick = () => {
       if (!a.reglable) { ajouter({ a: P.a, c: P.c, t: 'c' }); return; }
       regler({ a: P.a, c: P.c, t: 'c' }, (r) => { menu.x.push({ a: P.a, c: P.c, t: 'c', ...(r ? { r } : {}) }); change(); paint(); annonce('Ajouté au menu.'); });

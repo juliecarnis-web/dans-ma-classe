@@ -38,7 +38,7 @@ with sync_playwright() as pw:
     p.click('#exos [data-n="13"]'); p.click('#choix [data-r="1"]'); p.click('#choix [data-c="00"]'); p.click('#exos [data-n="00"]'); p.click('#exos [data-n="01"]'); p.click('#choix [data-f]')
     p.click('[data-sec=e] [data-m="-1"][data-k="1"]'); t(p.locator('[data-sec=e] .no').all_inner_texts() == ['00', '13', '01'], 'ordre des évaluations modifiable')
     p.click('[data-sec=m] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="01"]'); p.click('#exos [data-n="14"]')
-    p.click('[data-sec=l] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="03"]')
+    p.click('[data-sec=l] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="03"]'); p.click('#choix [data-f]')
     p.click('[data-sec=x] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="02"]'); p.click('#choix [data-t=c]'); p.wait_for_selector('#reglage [data-o]:not([disabled])', timeout=30000); p.click('#reglage [data-o]'); p.wait_for_selector('#reglage', state='hidden'); p.click('#exos [data-n="25"]'); p.click('#choix [data-r="1"]'); p.click('#choix [data-c="00"]'); p.click('#exos [data-n="02"]'); p.click('#choix [data-f]')
     p.screenshot(path=CAP / 'menu.png', full_page=True)
     # ── Rien de secret dans le navigateur
@@ -149,7 +149,7 @@ with sync_playwright() as pw:
     c, p = neuf(b, 1366, 768); p.goto(DMC + '/#a=e:histoire.00.01;l:histoire.03'); pret(p); M, A = '[data-demi=matin]', '[data-demi=aprem]'
     t(p.locator(f'{M} .items li').count() == 0 and p.locator(f'{A} .items li').count() == 2 and p.locator('#projeter').is_disabled() and p.locator('#projeter-a').is_enabled(), 'lien de l’après-midi seul')
     p.click('#lien'); t(p.input_value('#lienvu') == DMC + '/#a=e:histoire.00.01;l:histoire.03', 'le lien ne contient que l’après-midi')
-    p.click(f'{M} [data-sec=l] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="02"]'); t(p.locator(f'{M} .items li').count() == 1 and p.locator(f'{A} .items li').count() == 2, 'ajout le matin : l’après-midi ne bouge pas')
+    p.click(f'{M} [data-sec=l] .ajout'); p.click('#choix [data-a=histoire]'); p.click('#choix [data-c="02"]'); p.click('#choix [data-f]'); t(p.locator(f'{M} .items li').count() == 1 and p.locator(f'{A} .items li').count() == 2, 'ajout le matin : l’après-midi ne bouge pas')
     p.click('#lien'); deux = p.input_value('#lienvu'); t(deux == DMC + '/#m=l:histoire.02&a=e:histoire.00.01;l:histoire.03', f'le lien contient les deux {deux}')
     p.click('#pdf-a'); ouvrir(p); expect(p.locator('#toast')).to_contain_text('fenêtre d’impression', timeout=20000); t(p.locator('#papier .pex').count() == 1, 'PDF de l’après-midi')
     p.click('#projeter-a'); p.wait_for_selector('.cahier'); t(p.locator('.somm button').count() == 2, 'projection de l’après-midi'); p.click('#pqu')

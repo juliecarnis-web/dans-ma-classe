@@ -1,6 +1,6 @@
 # Dans ma classe !
 
-Le site de l'enseignante : composer le menu du jour (évaluations, test de positionnement, modelage, leçon, entraînements), le projeter au TNI, imprimer les évaluations.
+Le site de l'enseignante : composer le menu du jour (évaluations, test de positionnement, modelage, leçons, entraînements), le projeter au TNI, imprimer les évaluations.
 **Aucun contenu n'est copié ici** : chapitres, exercices et modes viennent des applis en ligne, à chaque ouverture. Une appli mise à jour l'est aussitôt ici.
 
 ## Comment ça marche
@@ -15,7 +15,8 @@ Le site de l'enseignante : composer le menu du jour (évaluations, test de posit
 - `public/js/niveaux.js`. Dans un menu ou un lien, une appli s'écrit avec son niveau : `numeration@cm1.04.12`. **Sans niveau, c'est le CM2** : les anciens menus et les anciens liens continuent de marcher.
 - « Ma classe » montre les cinq niveaux. Ceux qui n'ont encore aucune appli ouverte sont grisés (« Bientôt ») : un niveau ne prend jamais rien dans un autre. On y active un, deux, trois niveaux ou plus ; le choix est retenu dans le navigateur (`classe`). Un seul niveau : l'écran reste le même qu'avant.
 - À plusieurs niveaux, chaque partie a une colonne par niveau, et un rythme : « Ensemble » ou « Chacun son rythme » (`k:l1,m0` dans le lien). Sans choix : ensemble dans un même cycle, chacun son rythme sinon.
-- « Ensemble » : pour les évaluations et les entraînements, la matière et le chapitre sont choisis une seule fois, puis chaque niveau reçoit ses propres exercices, pris dans son appli (`choisirEnsemble`). Pour le modelage et la leçon, un même contenu peut servir à toute la classe (`emc@cm2-tous.02`), ou chaque niveau a le sien.
+- « Ensemble » : pour les évaluations et les entraînements, la matière et le chapitre sont choisis une seule fois, puis chaque niveau reçoit ses propres exercices, pris dans son appli (`choisirEnsemble`). Pour le modelage et les leçons, un même contenu peut servir à toute la classe (`emc@cm2-tous.02`), ou chaque niveau a le sien. Dans `app.js`, ces deux idées sont séparées : `plusieursDe` (en mettre plusieurs) et `chacunLeSien` (même chapitre, contenu de chaque niveau).
+- Leçons : autant qu'on veut par niveau et pour toute la classe, à ranger avec ↑ ↓. Un clic ajoute, un deuxième retire ; la même leçon n'est jamais deux fois au même endroit, mais elle peut être à la fois pour toute la classe et pour un niveau. En projection : un écran par leçon, qui garde sa place.
 - Un élément d'un niveau retiré de la classe n'est pas effacé : il est signalé dans sa partie.
 - Numération CM1 et Numération CM2 sont deux applis séparées : chapitres, exercices, cadres, lignes de Seyès retenues. Seules celles des niveaux utiles (la classe et le menu) sont interrogées.
 - **Un PDF par niveau** : un bouton par niveau qui a des évaluations. Le niveau est écrit sur chaque feuille et dans le nom du fichier. Le nombre de lignes de Seyès proposé dépend du niveau (`LETTRES`, lignes.js : lettres par ligne, repères à ajuster).
@@ -64,7 +65,7 @@ Quatre papiers (`PAPIERS`, seyes.js) : Seyès, blanc, pointé (5 mm), petits car
 ## Projeter à plusieurs niveaux
 - Un seul niveau : la projection d'avant, inchangée. À plusieurs : un écran par niveau, côte à côte, et une barre où **chaque niveau a ses propres boutons ‹ ›**, même en « Ensemble » (`pistes`, menu.js ; `creerPiste`, projection.js).
 - Le niveau encadré en jaune est celui qui reçoit le clavier et les boutons A−, A+, ✏️. Un clic sur le nom d'un niveau l'ouvre en plein écran ; ▥ remet tout côte à côte.
-- « Tous » : le modelage ou la leçon commun à toute la classe, toujours en plein écran.
+- « Tous » : le modelage ou les leçons communs à toute la classe, toujours en plein écran.
 - À trois niveaux ou plus, les cahiers des évaluations sont côte à côte ; le reste s'ouvre en plein écran, niveau par niveau. Aucune limite à deux niveaux.
 - Écrire sur un cahier l'ouvre en plein écran ; remis côte à côte, il est réduit en entier pour que les tracés restent à leur place.
 
@@ -82,7 +83,7 @@ Deux menus indépendants (`jour.matin`, `jour.aprem`), avec les mêmes possibili
 Depuis décembre 2026 : 0 à 7, comme le manuel, au lieu de 01 à 08. `codeActuel` (menu.js) convertit les anciens menus, liens et réglages « En classe », pour cette appli seulement.
 
 ## PDF des évaluations
-Les marges sont dans la page (`.ppage`), avec `@page { margin: 0 }` : le navigateur n'a pas la place d'écrire son titre, son adresse et sa date. Case « espace Seyès » : carreaux de 8 mm. Pas de limite au nombre d'évaluations ni d'entraînements (un seul modelage, une seule leçon) ; au tableau, le cahier passe à un écran de plus toutes les 7 évaluations (`PAR_CAHIER`, menu.js). Les exercices vont à plusieurs par feuille dès que possible : grandes figures et texte des fiches un peu réduits, ordre changé seulement si cela économise une feuille (`repartir`). `lignes.js` propose un nombre de lignes d'après la consigne et les questions ; l'enseignante l'ajuste (− et +) avant d'imprimer, et ses choix sont retenus dans le navigateur. S'il n'y a pas la place, une page de Seyès suit l'exercice. Avec le Seyès, « dans ton cahier » et « sur ton cahier » sont retirés des consignes imprimées (`sansCahier`).
+Les marges sont dans la page (`.ppage`), avec `@page { margin: 0 }` : le navigateur n'a pas la place d'écrire son titre, son adresse et sa date. Case « espace Seyès » : carreaux de 8 mm. Pas de limite au nombre d'évaluations, de leçons ni d'entraînements (un seul modelage par niveau et par demi-journée) ; au tableau, le cahier passe à un écran de plus toutes les 7 évaluations (`PAR_CAHIER`, menu.js). Les exercices vont à plusieurs par feuille dès que possible : grandes figures et texte des fiches un peu réduits, ordre changé seulement si cela économise une feuille (`repartir`). `lignes.js` propose un nombre de lignes d'après la consigne et les questions ; l'enseignante l'ajuste (− et +) avant d'imprimer, et ses choix sont retenus dans le navigateur. S'il n'y a pas la place, une page de Seyès suit l'exercice. Avec le Seyès, « dans ton cahier » et « sur ton cahier » sont retirés des consignes imprimées (`sansCahier`).
 La feuille fait 210 mm de large (Safari agrandit les pages plus étroites) et 283 mm de haut au plus (marge de sécurité contre les feuilles blanches). Safari n'imprime pas les textes en colonnes : `sansColonnes` (fiche.js) en fait des grilles. Les documents côte à côte ont la même hauteur et grandissent quand la page a de la place.
 
 ## Tests
@@ -92,7 +93,7 @@ Dans un navigateur (Python et Playwright), avec un site d'essai fabriqué dans u
 2. `MDP='mot de passe de test' node <copie>/essai/cycle3/outils/chiffrer.mjs`
 3. `ESSAI=<copie>/essai/cycle3 python3 tests/e2e.py` : le parcours complet. De même : `treize.py` (les 13 applis), `reglages.py` (« En classe »), `trousseau.py` (mot de passe unique, ancien trousseau), `catalogue.py` (nouvelle appli, site hors ligne, catalogue douteux), `niveaux.py` (faux CM1 : `npm run nouveau -- numeration cm1`, puis geometrie, edl et histoire, avant `npm run essai`), `composition.py` (menu à deux et trois niveaux, mêmes faux CM1), `ecriture.py` (écrire sur le cahier), `projection.py` (projeter à deux et trois niveaux), `niveaux_pdf.py` (un PDF par niveau, classe à cheval sur deux sites), `missions.py`, `missions_projection.py`, `missions_reprise.py`, `missions_niveaux.py` et `missions_papier.py` (il faut un site d'essai avec le module Missions).
 
-Sans l'atelier : `python3 tests/faux-site.py <dossier>` fabrique un faux site, qui suffit à `projection.py`, `ecriture.py`, `composition.py`, `niveaux.py`, `trousseau.py`, `catalogue.py`, `positionnement.py` et `niveaux_pdf.py` (`ESSAI=<dossier>`). Il ne remplace pas un passage avec les vraies applis.
+Sans l'atelier : `python3 tests/faux-site.py <dossier>` fabrique un faux site, qui suffit à `projection.py`, `ecriture.py`, `composition.py`, `niveaux.py`, `trousseau.py`, `catalogue.py`, `positionnement.py` `lecons.py` et `niveaux_pdf.py` (`ESSAI=<dossier>`). Il ne remplace pas un passage avec les vraies applis.
 
 En petit écran (1280 × 720), « En classe » déborde parfois de quelques pixels en Histoire et en Calcul mental : cela vient des applis, selon la question tirée.
 

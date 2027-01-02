@@ -1,5 +1,5 @@
 // Le menu du jour : des identifiants (appli, chapitre, exercice, mode), et les tâches que l'enseignante écrit elle-même. Jamais de contenu d'appli ni de mot de passe.
-//   e : évaluations (sans limite) · p : test de positionnement (QCM et exercices, sans limite ; mêmes éléments que x) · m : modelage (0 ou 1) · l : leçon (0 ou 1) · x : entraînements (sans limite)
+//   e : évaluations (sans limite) · p : test de positionnement (QCM et exercices, sans limite ; mêmes éléments que x) · m : modelage (0 ou 1) · l : leçons (sans limite) · x : entraînements (sans limite)
 //   a : l'appli et son niveau, « numeration@cm1 » (sans niveau : CM2) · g : 1 si l'élément est pour toute la classe, quel que soit le niveau de l'appli
 //   t (facultatif) : missions [{ v: 'cm2', i: 'edl-04', n: [1, 2, 3], s: 1 }] : niveau de classe, mission, niveaux de la mission (1 à 3), séance · g : 1 si elle est pour toute la classe
 //       c : chapitre au choix · d : version du document (0 ou 1) · k : ['edl', '04'], le chapitre de la mission, pour l'afficher avant le mot de passe. Jamais de titre ni de phrase.
@@ -19,7 +19,7 @@ const enBase = (t) => btoa(String.fromCharCode(...new TextEncoder().encode(t))).
 const deBase = (t) => { try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(t.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))); } catch { return ''; } };
 export const MAX_MISSIONS = 8; // par niveau de classe et par demi-journée
 /** Au plus, pour chaque niveau. */
-export const MAX = { e: Infinity, p: Infinity, m: 1, l: 1, x: Infinity };
+export const MAX = { e: Infinity, p: Infinity, m: 1, l: Infinity, x: Infinity };
 export const PAR_CAHIER = 7; // évaluations par écran de cahier : au-delà, l'écriture serait trop petite pour être lue de loin
 const REGLAGES = /^[A-Za-z0-9_-]{4,8000}$/;
 /** Réglages ↔ texte court pour le menu et le lien. */
@@ -102,6 +102,7 @@ export function nettoyer(brut, connues) {
     // Choisi avant ET après le changement : une seule fois suffit.
     const jumeau = out[s].find((x) => JSON.stringify(x) === JSON.stringify(e));
     if (jumeau && (e.c !== i.c || convertis.has(jumeau))) continue;
+    if (jumeau && s === 'l') continue; // une leçon ne sert qu'une fois au même endroit
     if (e.c !== i.c) convertis.add(e);
     out[s].push(e);
   }
@@ -152,7 +153,7 @@ export function pistes(menu, classe) {
 export const niveauxDe = (jour) => new Set(Object.values(jour).flatMap((m) => Object.keys(MAX).flatMap((s) => m[s].map((i) => niveauDe(i.a))).concat((m.t ?? []).map((i) => i.v))));
 /** Applis du menu dont l'espace enseignant est nécessaire (dans l'ordre du menu). sections : « exl »… pour n'en regarder que certaines. */
 export const protegees = (menu, sections = 'epmxt') => [...new Set([...sections].flatMap((s) => (s === 't' ? (menu.t ?? []).map((i) => cleMissions(i.v)) : (menu[s] ?? []).filter((i) => avecEx(s, i)).map((i) => i.a))))];
-/** Un écran par élément : le cahier (les évaluations, 7 par écran, et les tâches écrites sur le dernier), le test de positionnement, le modelage, la leçon, chaque entraînement, puis chaque mission. */
+/** Un écran par élément : le cahier (les évaluations, 7 par écran, et les tâches écrites sur le dernier), le test de positionnement, le modelage, chaque leçon, chaque entraînement, puis chaque mission. */
 export const ecrans = (menu) => [
   ...Array.from({ length: Math.ceil(menu.e.length / PAR_CAHIER) || (menu.n?.length ? 1 : 0) }, (_, k, n = Math.ceil(menu.e.length / PAR_CAHIER) || 1) => ({ type: 'cahier', evals: menu.e.slice(k * PAR_CAHIER, (k + 1) * PAR_CAHIER), no: k + 1, sur: n })),
   ...(menu.p ?? []).map((i) => ({ type: i.t === 'c' ? 'classe' : 'prof', test: true, i })),

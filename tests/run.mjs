@@ -53,7 +53,7 @@ t(eq(nettoyer(conv, CO), conv) && eq(decoder('e:comprehension.04.34;l:comprehens
 t(eq(['numeration', 'numeration@cm1'].map(niveauDe), ['cm2', 'cm1']) && normale('edl@cm2') === 'edl' && idAppli('edl@cm1') && !['edl@6e', 'edl@', 'edl@cm1@cm2', '@cm1'].some(idAppli), 'niveau d’une appli ; sans niveau : CM2');
 { const N = nettoyer({ e: [{ a: 'edl@cm1', c: '1', n: '3' }, { a: 'edl', c: '1', n: '3' }, { a: 'edl@cm2', c: '1', n: '4' }, { a: 'edl@6e', c: '1', n: '4' }], m: [{ a: 'edl@ce2', c: '1', n: '1' }, { a: 'edl@cm1', c: '1', n: '1' }, { a: 'edl@cm1', c: '1', n: '2' }, { a: 'edl', c: '1', n: '1' }], l: [{ a: 'emc', g: 1, c: '1' }, { a: 'emc@cm1', g: 1, c: '2' }], x: [{ a: 'edl@cm1', c: '1', t: 'c' }], k: { l: 1, m: 0, z: 1, x: 5 } }, idAppli);
   t(eq(N.e.map((i) => i.a + i.n), ['edl@cm13', 'edl3', 'edl4']), 'même exercice à deux niveaux : deux éléments');
-  t(eq(N.m.map((i) => i.a), ['edl@ce2', 'edl@cm1', 'edl']) && N.l.length === 1 && N.l[0].g === 1, 'trois niveaux : un modelage chacun, et une leçon pour toute la classe');
+  t(eq(N.m.map((i) => i.a), ['edl@ce2', 'edl@cm1', 'edl']) && eq(N.l.map((i) => [i.a, i.g, i.c]), [['emc', 1, '1'], ['emc@cm1', 1, '2']]), 'trois niveaux : un modelage chacun, et deux leçons pour toute la classe');
   t(eq(N.k, { m: 0, l: 1 }) && eq(decoder(coder(N), idAppli), N) && coder(N).includes('l:emc@cm2-tous.1') && coder(N).endsWith(';k:m0,l1') && /^[A-Za-z0-9_.,:;@-]+$/.test(coder(N)), `lien à plusieurs niveaux : ${coder(N)}`);
   t(eq([...niveauxDe({ matin: N, aprem: vide() })].sort(), ['ce2', 'cm1', 'cm2']) && protegees(N).includes('edl@cm1') && protegees(N).includes('edl'), 'niveaux du menu, applis à ouvrir séparées');
   t(ensemble(vide(), 'l', ['cm1', 'cm2']) && !ensemble(vide(), 'l', ['ce2', 'cm1']) && !ensemble(N, 'm', ['cm1', 'cm2']) && ensemble(N, 'l', ['ce2', 'cm1']) && ensemble(vide(), 'l', ['cm2']), 'ensemble dans un même cycle, chacun son rythme sinon, sauf choix de l’enseignante');
@@ -85,6 +85,12 @@ t(/generateKey\(\{ name: 'AES-GCM', length: 256 \}, false,/.test(src['memoire.js
 t((tout.match(/localStorage\.setItem/g) || []).length === 1 && [...tout.matchAll(/ecrire\((.*?),/g)].every((m) => /^'menu'|^'classe'|^'trousseau'|^'lignes'|^'memoire'|^'missions-niveaux'|^'missions-cours'|^`chap:|^`catalogue:|^k$|^k,/.test(m[1])), 'localStorage : menu, niveaux de la classe, catalogue, chapitres trousseau et mots de passe chiffrés seulement');
 t(!/['"]correction|consigne:/i.test(src['papier.js']) && !/corr/.test(src['papier.js']), 'le PDF ne connaît pas les corrections');
 for (const a of APPLIS) t(contraste(a.couleur, a.surcouleur) >= 4.5 && contraste(a.encre, a.pastel) >= 4.5, `couleurs lisibles : ${a.nom}`);
+// Plusieurs leçons
+{ const L = [{ a: 'emc', c: '1' }, { a: 'edl', c: '2' }, { a: 'edl', c: '1' }, { a: 'emc', g: 1, c: '1' }, { a: 'edl@cm1', c: '2' }], N = nettoyer({ l: [...L, L[0], { ...L[3] }], m: [{ a: 'edl', c: '1', n: '1' }, { a: 'edl', c: '1', n: '2' }] }, idAppli);
+  t(N.l.length === 5 && N.m.length === 1, 'leçons : autant qu’on veut, jamais deux fois la même au même endroit ; un seul modelage');
+  t(eq(N.l.map((i) => i.a + i.c + (i.g ?? '')), ['emc1', 'edl2', 'edl1', 'emc11', 'edl@cm12']) && eq(decoder(coder(N), idAppli), N), 'leçons : ordre gardé, menu → lien → menu');
+  t(eq(ecrans(N).filter((x) => x.type === 'apprendre').map((x) => x.i), N.l) && eq(pistes(N, ['cm1', 'cm2']).map((p) => [p.id, ecrans(p.menu).filter((x) => x.type === 'apprendre').length]), [['tous', 1], ['cm1', 1], ['cm2', 3]]), 'leçons : un écran chacune, dans l’ordre du menu');
+  t(eq(decoder('l:histoire.03', idAppli), { ...vide(), l: [{ a: 'histoire', c: '03' }] }) && coder(decoder('l:histoire.03', idAppli)) === 'l:histoire.03', 'leçons : ancien lien compris et réécrit à l’identique'); }
 // Test de positionnement
 { const { reglagesQcm } = await import('../public/js/menu.js'), r = reglagesQcm('3'), P = nettoyer({ e: [{ a: 'edl', c: '1', n: '3' }], p: [{ a: 'edl', c: '3', t: 'c', r }, { a: 'edl@cm1', c: '3', t: 'p', n: '31' }, { a: 'edl', c: '3', t: 'z' }], m: [{ a: 'edl', c: '1', n: '3' }] }, idAppli);
   t(P.p.length === 2 && eq(decoder(coder(P), idAppli), P) && !estVide({ ...vide(), p: P.p }), 'positionnement : menu → lien → menu');
